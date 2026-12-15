@@ -551,7 +551,10 @@ class SequenceStore(BaseStore):
             if casts and casts.static:
                 static_col = apply_cast_exprs(static_col, casts.static)
             new_ti = (
-                combined.join(static_col, on=SCH.SEQ_ID, how="left")
+                # shift(-1) and is_last below rely on combined's row order.
+                combined.join(
+                    static_col, on=SCH.SEQ_ID, how="left", maintain_order="left"
+                )
                 .select(
                     pl.col(SCH.SEQ_ID),
                     pl.col(SCH.T_EVENT).alias(SCH.T_START),

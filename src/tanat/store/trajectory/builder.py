@@ -493,6 +493,7 @@ class TrajectoryStoreBuilder(DisplayMixin):
                 static_lf.select([TSCH.TRAJ_ID] + static_cols),
                 on=TSCH.TRAJ_ID,
                 how="left",
+                maintain_order="left",  # rows are written back by position
             )
             .select(static_cols)
             .collect()  # materialise before sink_ipc: streaming engine does not
