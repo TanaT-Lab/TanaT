@@ -454,6 +454,7 @@ class SequenceStoreBuilder(ABC, Registrable, DisplayMixin):
                 static_lf.select([SCH.SEQ_ID] + static_cols),
                 on=SCH.SEQ_ID,
                 how="left",
+                maintain_order="left",  # rows are written back by position
             )
             .select(static_cols)
             .collect()  # materialise before sink_ipc to guarantee row order

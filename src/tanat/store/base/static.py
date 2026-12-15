@@ -131,7 +131,13 @@ class StaticStoreMixin:
         lf = lf.with_columns(pl.col(id_col).cast(main_id_dtype))
         aligned_lf = (
             self.main_index.select(self.main_id_col)
-            .join(lf, left_on=self.main_id_col, right_on=id_col, how="left")
+            .join(
+                lf,
+                left_on=self.main_id_col,
+                right_on=id_col,
+                how="left",
+                maintain_order="left",  # rows are written back by position
+            )
             .drop(self.main_id_col)
             .collect()  # materialise before sink_ipc: streaming engine does not
             .lazy()  # preserve JOIN row order without collect().lazy()

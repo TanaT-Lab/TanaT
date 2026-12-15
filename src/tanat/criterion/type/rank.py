@@ -265,7 +265,8 @@ class RankCriterion(Criterion):
         t0_lf = t0_df.lazy().select([id_col, _T0, _T0_NEAREST_RANK])
         over_col = id_col if isinstance(target, SequencePool) else None
 
-        lf_with_nr = lf.join(t0_lf, on=id_col, how="left")
+        # Ranks below come from row order, so the join must keep lf's order.
+        lf_with_nr = lf.join(t0_lf, on=id_col, how="left", maintain_order="left")
 
         abs_rank = self._over(pl.int_range(pl.len()), over_col)
         n = self._over(pl.len(), over_col)
