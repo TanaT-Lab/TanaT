@@ -39,7 +39,7 @@ class StaticCriterionSettings:
 # ---------------------------------------------------------------------------
 
 
-class StaticCriterion(Criterion):
+class StaticCriterion(Criterion, register_name="static"):
     """Select sequences or trajectories using a static-feature expression.
 
     Supported levels: **SEQUENCE**, **TRAJECTORY**.

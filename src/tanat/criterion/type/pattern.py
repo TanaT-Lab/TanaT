@@ -191,7 +191,7 @@ class PatternCriterionSettings:
 # ---------------------------------------------------------------------------
 
 
-class PatternCriterion(Criterion):
+class PatternCriterion(Criterion, register_name="pattern"):
     """Filter entities or sequences by an ordered pattern of string values.
 
     A sequence matches when its entities (in temporal order) contain the

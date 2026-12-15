@@ -136,7 +136,7 @@ class TimeCriterionSettings:
 # ---------------------------------------------------------------------------
 
 
-class TimeCriterion(Criterion):
+class TimeCriterion(Criterion, register_name="time"):
     """Filter entities or select sequences by temporal position.
 
     Supported levels: **ENTITY**, **SEQUENCE**.
