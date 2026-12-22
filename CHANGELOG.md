@@ -2,6 +2,11 @@
 
 This page contains the complete changelog for TanaT, documenting all notable changes, new features, bug fixes, and improvements across versions.
 
+## [Unreleased]
+
+### Dependences
+- Pin `polars>=1.17,<2`: Polars 2 silently changes join and `unique()` ordering (lower bound needed by `maintain_order="left"`)
+
 ## [v0.10.4] - July 2026
 **Metrics enhancement**
 
