@@ -38,7 +38,7 @@ class EntityCriterionSettings:
 # ---------------------------------------------------------------------------
 
 
-class EntityCriterion(Criterion):
+class EntityCriterion(Criterion, register_name="entity"):
     """Filter entities or select sequences using a Polars expression.
 
     Supported levels: **ENTITY**, **SEQUENCE**.

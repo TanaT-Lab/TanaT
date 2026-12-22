@@ -62,7 +62,7 @@ class LengthCriterionSettings:
 # ---------------------------------------------------------------------------
 
 
-class LengthCriterion(Criterion):
+class LengthCriterion(Criterion, register_name="length"):
     """Select sequences by their number of entities (rows).
 
     Supported levels: **SEQUENCE**.

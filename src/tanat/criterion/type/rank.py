@@ -151,7 +151,7 @@ class RankCriterionSettings:
 # ---------------------------------------------------------------------------
 
 
-class RankCriterion(Criterion):
+class RankCriterion(Criterion, register_name="rank"):
     """Select entities by their positional rank within a sequence.
 
     Supported levels: **ENTITY** only.
