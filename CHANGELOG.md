@@ -2,10 +2,20 @@
 
 This page contains the complete changelog for TanaT, documenting all notable changes, new features, bug fixes, and improvements across versions.
 
-## [Unreleased]
+## [v0.10.5] - December 2026
+**Hotfix: polars pinned <2**
 
 ### Dependences
-- Pin `polars>=1.17,<2`: Polars 2 silently changes join and `unique()` ordering (lower bound needed by `maintain_order="left"`)
+- Pin polars>=1.17,<2: polars 2 breaks TanaT (failing tests, wrong join ordering)
+
+### Fixed
+- Static features land on the right ids (#15)
+- Criterion subclasses are registered by name (#21)
+- GitHub release notes are extracted from CHANGELOG.md again (#58)
+- Documentation: example gallery layout
+
+### Upcoming
+- 0.10.6 will require polars 2; stay on 0.10.5 if you need polars 1
 
 ## [v0.10.4] - July 2026
 **Metrics enhancement**
