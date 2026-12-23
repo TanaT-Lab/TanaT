@@ -14,6 +14,7 @@ import polars as pl
 from pydantic import Field, field_validator, model_validator
 from tanat_utils import settings_dataclass as dataclass
 
+from ...core.join import left_join
 from ..base import Criterion, CriterionLevel
 from ...sequence.base.pool import SequencePool
 from ...sequence.base.sequence import Sequence
@@ -266,7 +267,7 @@ class RankCriterion(Criterion):
         over_col = id_col if isinstance(target, SequencePool) else None
 
         # Ranks below come from row order, so the join must keep lf's order.
-        lf_with_nr = lf.join(t0_lf, on=id_col, how="left", maintain_order="left")
+        lf_with_nr = left_join(lf, t0_lf, on=id_col)
 
         abs_rank = self._over(pl.int_range(pl.len()), over_col)
         n = self._over(pl.len(), over_col)

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from ....core.join import left_join
 from ....zeroing import _T0
 from .literals import DisplayUnit, NaLabel, NaTimeIndex
 
@@ -314,7 +315,7 @@ def shift_time_to_relative(
     t0_lf = t0_df.rename({id_col: "__ID__"}).lazy()
 
     # Left-join, then drop rows whose T0 is null (unknown reference date).
-    lf = lf.join(t0_lf, on="__ID__", how="left")
+    lf = left_join(lf, t0_lf, on="__ID__")
     lf = lf.filter(pl.col(_T0).is_not_null())
 
     # Subtract T0 from each temporal column in-place.

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 from tanat_utils import settings_dataclass as dataclass
 
+from ...core.join import left_join
 from ..base import T0Setter, T0Value, _T0
 
 if TYPE_CHECKING:
@@ -93,4 +94,4 @@ class DirectT0Setter(T0Setter, register_name="direct"):
             {id_col: list(mapping.keys()), _T0: list(mapping.values())}
         ).with_columns(pl.col(id_col).cast(id_dtype))
 
-        return id_lf.join(lookup.lazy(), on=id_col, how="left")
+        return left_join(id_lf, lookup.lazy(), on=id_col)

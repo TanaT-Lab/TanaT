@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 import polars as pl
 from tanat_utils import Registrable
 
+from ..core.join import left_join
+
 if TYPE_CHECKING:
     from ..sequence.base.pool import SequencePool
     from ..sequence.base.sequence import Sequence
@@ -180,7 +182,7 @@ class T0Setter(ABC, Registrable):
         Returns:
             Complete ``[id_col, _T0_]`` DataFrame stored in ``self._df``.
         """
-        t0_df = id_lf.join(partial_lf, on=id_col, how="left").collect()
+        t0_df = left_join(id_lf, partial_lf, on=id_col).collect()
         self._warn_nulls(t0_df.filter(pl.col(_T0).is_null())[id_col].to_list())
         self._df = t0_df
         return self._df

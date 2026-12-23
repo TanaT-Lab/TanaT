@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import polars as pl
 from tanat_utils import Cachable, CachableSettings, Registrable
 
+from ....core.join import left_join
 from ....sequence.base.pool import SequencePool
 from ....sequence.base.sequence import Sequence
 from ...utils.color_manager import ColorManager
@@ -329,11 +330,11 @@ class BaseSequenceVizBuilder(ABC, CachableSettings, Registrable):
                     "Set is_static=False or add the feature as static data."
                 )
             facet_lf = facet_lf.rename({f.by: "__FACET__"})
-            return lf.join(
+            return left_join(
+                lf,
                 facet_lf,
                 left_on=id_col,
                 right_on=pool.settings.id_column,
-                how="left",
             )
         # Entity (sequence) feature: just rename the column.
         return lf.rename({f.by: "__FACET__"})

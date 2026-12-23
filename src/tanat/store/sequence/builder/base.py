@@ -18,6 +18,7 @@ import shutil
 import polars as pl
 from tanat_utils import DisplayMixin, Registrable
 
+from ....core.join import left_join
 from ..schema import StoreSchema as SCH
 from ..store import SequenceStore
 from ....core.path import resolve_path
@@ -421,7 +422,7 @@ class SequenceStoreBuilder(ABC, Registrable, DisplayMixin):
         """
         row_counts = entity_lf.group_by(SCH.SEQ_ID).agg(pl.len().alias(SCH.LENGTH))
         return (
-            master_ids.join(row_counts, on=SCH.SEQ_ID, how="left")
+            left_join(master_ids, row_counts, on=SCH.SEQ_ID)
             .with_columns(pl.col(SCH.LENGTH).fill_null(0))
             .sort(
                 SCH.SEQ_ID
@@ -450,11 +451,10 @@ class SequenceStoreBuilder(ABC, Registrable, DisplayMixin):
         static_features_lf = (
             master_ids.collect()  # materialise sorted IDs: streaming engine does
             .lazy()  # not preserve JOIN row order from lazy left sides
-            .join(
+            .pipe(
+                left_join,
                 static_lf.select([SCH.SEQ_ID] + static_cols),
                 on=SCH.SEQ_ID,
-                how="left",
-                maintain_order="left",  # rows are written back by position
             )
             .select(static_cols)
             .collect()  # materialise before sink_ipc to guarantee row order
@@ -609,5 +609,5 @@ class SequenceStoreBuilder(ABC, Registrable, DisplayMixin):
             frames.append(lf.select([SCH.SEQ_ID] + entry["features"]))
         base = frames[0]
         for other in frames[1:]:
-            base = base.join(other, on=SCH.SEQ_ID, how="left")
+            base = left_join(base, other, on=SCH.SEQ_ID)
         return base

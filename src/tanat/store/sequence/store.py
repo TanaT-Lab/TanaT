@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 import polars as pl
 
+from ...core.join import left_join
 from ...cast import apply_cast_exprs
 from ...cast.sequence import _ForkCasts
 from ...metadata.sequence import SequenceMetadata
@@ -552,9 +553,7 @@ class SequenceStore(BaseStore):
                 static_col = apply_cast_exprs(static_col, casts.static)
             new_ti = (
                 # shift(-1) and is_last below rely on combined's row order.
-                combined.join(
-                    static_col, on=SCH.SEQ_ID, how="left", maintain_order="left"
-                )
+                left_join(combined, static_col, on=SCH.SEQ_ID)
                 .select(
                     pl.col(SCH.SEQ_ID),
                     pl.col(SCH.T_EVENT).alias(SCH.T_START),

@@ -26,6 +26,7 @@ from tanat_utils.pretty_format import (
     format_feature_section,
 )
 
+from ..core.join import left_join
 from ..store.trajectory.builder import TrajectoryStoreBuilder
 from ..store.trajectory.schema import TrajectorySchema as TSCH
 from ..core.path import resolve_path
@@ -883,7 +884,7 @@ class TrajectoryPool(TrajectoryViewMixin, CachableSettings):
             rank_lf = pool._nearest_rank_lf(t0_lf).rename(
                 {_T0_NEAREST_RANK: f"{alias}{_T0_NEAREST_RANK}"}
             )
-            result_lf = result_lf.join(rank_lf, on=id_col, how="left")
+            result_lf = left_join(result_lf, rank_lf, on=id_col)
 
         # Apply same null-handling as _resolve_nearest_rank:
         # _T0_ null → rank null; _T0_ set but no floor → rank 0.
@@ -1874,7 +1875,7 @@ class TrajectoryPool(TrajectoryViewMixin, CachableSettings):
         bins_df = pl.Series(bin_col, list(range(max_bins)), dtype=pl.Int64).to_frame()
         result = ids_df.join(bins_df, how="cross")
         for df_alias in alias_grids.values():
-            result = result.join(df_alias, on=[alias_id_col, bin_col], how="left")
+            result = left_join(result, df_alias, on=[alias_id_col, bin_col])
         if fill_value is not None:
             feat_cols_all = [
                 c for c in result.columns if c not in {alias_id_col, bin_col}
