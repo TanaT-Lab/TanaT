@@ -13,6 +13,7 @@ import polars as pl
 import pytest
 
 from tanat import build_trajectories
+from tanat.metric.entity import HammingEntityMetric, L2EntityMetric
 from tanat.metric.entity.base import EntityMetric
 from tanat.metric.sequence.base import SequenceMetric
 from tanat.metric.trajectory.base import TrajectoryMetric
@@ -285,8 +286,6 @@ def empty_cat_pool(mixed_cat_pool):
 
 def _build_entity_metric(name: str) -> EntityMetric:
     """Build the registered entity metric *name* with the test configuration."""
-    from tanat.metric.entity import L2EntityMetric, HammingEntityMetric
-
     if name == "l2entity":
         return EntityMetric.get_registered(name)(entity_feature="value")
     elif name == "combinedentity":
