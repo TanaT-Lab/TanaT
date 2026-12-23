@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 from tanat_utils import Cachable
 
+from ...core.join import left_join
 from ...metadata.sequence import SequenceMetadata
 from ...store.sequence.store import SequenceStore
 from ...store.sequence.schema import StoreSchema as SCH
@@ -673,8 +674,7 @@ class SequenceViewMixin:
         id_col = self.settings.id_column
         rank_lf = self._nearest_rank_lf(t0_df.lazy())
         return (
-            t0_df.lazy()
-            .join(rank_lf, on=id_col, how="left")
+            left_join(t0_df.lazy(), rank_lf, on=id_col)
             .with_columns(
                 # Three cases:
                 #   _T0_ null                        → null  (T0 unknown)

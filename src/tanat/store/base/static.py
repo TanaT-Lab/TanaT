@@ -22,6 +22,7 @@ from typing import Final
 import pandas as pd
 import polars as pl
 
+from ...core.join import left_join
 from ..sequence.schema import StoreSchema as SCH
 from .utils import (
     check_no_reserved_names,
@@ -130,13 +131,11 @@ class StaticStoreMixin:
         main_id_dtype = self.main_index.collect_schema()[self.main_id_col]
         lf = lf.with_columns(pl.col(id_col).cast(main_id_dtype))
         aligned_lf = (
-            self.main_index.select(self.main_id_col)
-            .join(
+            left_join(
+                self.main_index.select(self.main_id_col),
                 lf,
                 left_on=self.main_id_col,
                 right_on=id_col,
-                how="left",
-                maintain_order="left",  # rows are written back by position
             )
             .drop(self.main_id_col)
             .collect()  # materialise before sink_ipc: streaming engine does not

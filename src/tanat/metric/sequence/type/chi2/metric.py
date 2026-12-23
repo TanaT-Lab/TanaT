@@ -12,6 +12,7 @@ import numpy as np
 import polars as pl
 from tanat_utils import settings_dataclass as dataclass
 
+from .....core.join import left_join
 from .....metadata.feature import CategoricalInfo
 from ...base import SequenceMetric
 from ....matrix import DistanceMatrix
@@ -93,7 +94,7 @@ def _materialize_histogram_matrix(
 
     id_col = sequence.settings.id_column
     pivot_df = agg_df.pivot(on=feature, index=id_col, values="__total_weight__")
-    result_df = ids_df.join(pivot_df, on=id_col, how="left")
+    result_df = left_join(ids_df, pivot_df, on=id_col)
 
     existing_columns = set(result_df.columns)
     exprs = [

@@ -14,6 +14,7 @@ import polars as pl
 from pydantic import field_validator
 from tanat_utils import settings_dataclass as dataclass
 
+from ...core.join import left_join
 from ..base import Criterion, CriterionLevel
 from ...sequence.base.pool import SequencePool
 from ...sequence.base.sequence import Sequence
@@ -341,9 +342,7 @@ class PatternCriterion(Criterion, register_name="pattern"):
             )
         )
 
-        df = df.join(
-            matched_lists.select(id_col, "__matched_ranks__"), on=id_col, how="left"
-        )
+        df = left_join(df, matched_lists.select(id_col, "__matched_ranks__"), on=id_col)
         row_matches = df.select(
             pl.col("__matched_ranks__")
             .list.contains(pl.col("__rank__"))

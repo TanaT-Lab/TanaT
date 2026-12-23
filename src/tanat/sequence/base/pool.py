@@ -28,6 +28,7 @@ from tanat_utils.pretty_format import (
     format_feature_section,
 )
 
+from ...core.join import left_join
 from ...core.path import resolve_path
 from ...core.format import resolve_fmt, to_pandas
 from ...core.validation import ensure_criterion
@@ -1079,7 +1080,7 @@ class SequencePool(
         id_col = self.settings.id_column
         if result.height < len(self.unique_ids):
             all_ids = self._id_lf.collect()
-            result = all_ids.join(result, on=id_col, how="left")
+            result = left_join(all_ids, result, on=id_col)
 
         return result
 
@@ -1601,7 +1602,7 @@ class SequencePool(
         # surfaced through the standard exclusion + warning pipeline below
         # (their `time` column will be null and they will be reported).
         t0_df = self._get_t0_df()
-        lf = static_lf.join(t0_df.lazy().select([id_col, _T0]), on=id_col, how="left")
+        lf = left_join(static_lf, t0_df.lazy().select([id_col, _T0]), on=id_col)
 
         # 4. Default censoring: max of last temporal column per patient
         censor_src = censure_time if censure_time is not None else "__censor__"
@@ -1612,7 +1613,7 @@ class SequencePool(
                 .group_by(id_col)
                 .agg(pl.col(censor_col).max().alias("__censor__"))
             )
-            lf = lf.join(default_censor_lf, on=id_col, how="left")
+            lf = left_join(lf, default_censor_lf, on=id_col)
 
         # 5. Occurred expression: infer from endpoint_time or cast explicit column.
         # Null in an explicit occurred column is treated as False (censored), per spec.
@@ -1871,9 +1872,7 @@ class SequencePool(
             n_bins = max_bins
             df = df.filter(pl.col(bin_col) < n_bins)
         bins_df = pl.Series(bin_col, list(range(n_bins)), dtype=pl.Int64).to_frame()
-        df = ids_df.join(bins_df, how="cross").join(
-            df, on=[id_col, bin_col], how="left"
-        )
+        df = left_join(ids_df.join(bins_df, how="cross"), df, on=[id_col, bin_col])
 
         if fill_value is not None:
             df = df.with_columns(

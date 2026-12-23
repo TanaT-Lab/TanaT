@@ -11,6 +11,7 @@ import polars as pl
 
 from tanat_utils import DisplayIndentManager, DisplayMixin
 
+from ...core.join import left_join
 from ...core.path import resolve_path
 from ...metadata.trajectory import TrajectoryMetadata
 from ...sequence.base.pool import SequencePool
@@ -489,11 +490,10 @@ class TrajectoryStoreBuilder(DisplayMixin):
         static_features_lf = (
             index_df.lazy()
             .select(TSCH.TRAJ_ID)
-            .join(
+            .pipe(
+                left_join,
                 static_lf.select([TSCH.TRAJ_ID] + static_cols),
                 on=TSCH.TRAJ_ID,
-                how="left",
-                maintain_order="left",  # rows are written back by position
             )
             .select(static_cols)
             .collect()  # materialise before sink_ipc: streaming engine does not
@@ -512,7 +512,7 @@ class TrajectoryStoreBuilder(DisplayMixin):
             frames.append(lf.select([TSCH.TRAJ_ID] + entry["features"]))
         base = frames[0]
         for other in frames[1:]:
-            base = base.join(other, on=TSCH.TRAJ_ID, how="left")
+            base = left_join(base, other, on=TSCH.TRAJ_ID)
         return base
 
     def _get_metadata(
