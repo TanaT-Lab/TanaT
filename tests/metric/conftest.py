@@ -13,6 +13,7 @@ import polars as pl
 import pytest
 
 from tanat import build_trajectories
+from tanat.metric.entity import HammingEntityMetric, L2EntityMetric
 from tanat.metric.entity.base import EntityMetric
 from tanat.metric.sequence.base import SequenceMetric
 from tanat.metric.trajectory.base import TrajectoryMetric
@@ -33,6 +34,13 @@ SEQUENCE_METRIC_REGISTER_NAMES = SequenceMetric.list_registered()
 
 #: All registered trajectory metric names.
 TRAJECTORY_METRIC_REGISTER_NAMES = TrajectoryMetric.list_registered()
+
+#: Registered entity metric names whose class has a Numba path (``NUMBA_OPTIM``).
+NUMBA_ENTITY_METRIC_REGISTER_NAMES = [
+    name
+    for name in ENTITY_METRIC_REGISTER_NAMES
+    if EntityMetric.get_registered(name).NUMBA_OPTIM
+]
 
 
 # ---------------------------------------------------------------------------
@@ -276,6 +284,22 @@ def empty_cat_pool(mixed_cat_pool):
 # ---------------------------------------------------------------------------
 
 
+def _build_entity_metric(name: str) -> EntityMetric:
+    """Build the registered entity metric *name* with the test configuration."""
+    if name == "l2entity":
+        return EntityMetric.get_registered(name)(entity_feature="value")
+    elif name == "combinedentity":
+        return EntityMetric.get_registered(name)(
+            metrics_config=[
+                L2EntityMetric(entity_feature="value").to_config(),
+                HammingEntityMetric(entity_feature="status").to_config(),
+            ],
+            weights=[0.2, 0.8],
+        )
+    else:
+        return EntityMetric.get_registered(name)(entity_feature="status")
+
+
 @pytest.fixture(
     params=[pytest.param(name, id=name) for name in ENTITY_METRIC_REGISTER_NAMES],
 )
@@ -286,20 +310,21 @@ def entity_metric(request):
     Parametrized over all registered entity metrics.
     Adding a new metric automatically includes it here.
     """
-    from tanat.metric.entity import L2EntityMetric, HammingEntityMetric
+    return _build_entity_metric(request.param)
 
-    if request.param == "l2entity":
-        return EntityMetric.get_registered(request.param)(entity_feature="value")
-    elif request.param == "combinedentity":
-        return EntityMetric.get_registered(request.param)(
-            metrics_config=[
-                L2EntityMetric(entity_feature="value").to_config(),
-                HammingEntityMetric(entity_feature="status").to_config(),
-            ],
-            weights=[0.2, 0.8],
-        )
-    else:
-        return EntityMetric.get_registered(request.param)(entity_feature="status")
+
+@pytest.fixture(
+    params=[pytest.param(name, id=name) for name in NUMBA_ENTITY_METRIC_REGISTER_NAMES],
+)
+def numba_entity_metric(request):
+    """EntityMetric instance for metrics with a Numba path (``NUMBA_OPTIM``).
+
+    Used by the ``*_numba_vs_python`` tests only: for a metric without a Numba
+    path, the comparison would run the Python path against itself.
+    Parametrized over the metrics whose class sets ``NUMBA_OPTIM = True``, so a
+    metric that gains a Numba path is picked up automatically.
+    """
+    return _build_entity_metric(request.param)
 
 
 @pytest.fixture(

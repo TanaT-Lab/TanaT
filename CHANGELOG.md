@@ -13,6 +13,10 @@ This page contains the complete changelog for TanaT, documenting all notable cha
 - Criterion subclasses are registered by name (#21)
 - GitHub release notes are extracted from CHANGELOG.md again (#58)
 - Documentation: example gallery layout
+- Every left join keeps the left row order explicitly (#56)
+
+### Changed
+- Tests: faster suite (parallel run, no Numba consistency tests for metrics without a Numba path)
 
 ### Upcoming
 - 0.10.6 will require polars 2; stay on 0.10.5 if you need polars 1
