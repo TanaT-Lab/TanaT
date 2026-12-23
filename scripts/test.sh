@@ -29,5 +29,5 @@ if [[ "${1:-}" == "--update" ]]; then
   pytest --snapshot-update --import-mode=importlib --cov=. --cov-report=xml --cov-report=term tests/
 else
   echo "Running tests..."
-  pytest -vv --import-mode=importlib --cov=. --cov-report=xml --cov-report=term tests/
+  pytest -vv -n auto --import-mode=importlib --cov=. --cov-report=xml --cov-report=term tests/
 fi

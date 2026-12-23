@@ -201,9 +201,9 @@ class TestEdgeCases:
 class TestNumbaConsistency:
     """Numba fast path produces the same result as the Python fallback."""
 
-    def test_matrix_numba_vs_python(self, cat_pool, entity_metric) -> None:
+    def test_matrix_numba_vs_python(self, cat_pool, numba_entity_metric) -> None:
         """Numba and Python paths produce identical matrices (NaN-aware)."""
-        lp = LinearPairwiseSequenceMetric(entity_metric=entity_metric)
+        lp = LinearPairwiseSequenceMetric(entity_metric=numba_entity_metric)
         fast = lp.compute_matrix(cat_pool).to_numpy()  # auto-selects Numba
         # pylint: disable=protected-access
         slow = lp._compute_matrix_python(cat_pool).to_numpy()
@@ -213,10 +213,12 @@ class TestNumbaConsistency:
         mask = ~np.isnan(fast)
         np.testing.assert_array_almost_equal(fast[mask], slow[mask], decimal=5)
 
-    def test_matrix_numba_vs_python_with_padding(self, cat_pool, entity_metric) -> None:
+    def test_matrix_numba_vs_python_with_padding(
+        self, cat_pool, numba_entity_metric
+    ) -> None:
         """Same comparison with padding_penalty enabled (no NaN expected)."""
         lp = LinearPairwiseSequenceMetric(
-            entity_metric=entity_metric, padding_penalty=1.0
+            entity_metric=numba_entity_metric, padding_penalty=1.0
         )
         fast = lp.compute_matrix(cat_pool).to_numpy()
         # pylint: disable=protected-access

@@ -171,9 +171,9 @@ class TestSettings:
 class TestNumbaConsistency:
     """Numba fast path produces the same result as the Python fallback."""
 
-    def test_matrix_numba_vs_python(self, cat_pool, entity_metric) -> None:
+    def test_matrix_numba_vs_python(self, cat_pool, numba_entity_metric) -> None:
         """Numba and Python paths produce identical matrices (NaN-aware)."""
-        lcs = LCSSequenceMetric(entity_metric=entity_metric)
+        lcs = LCSSequenceMetric(entity_metric=numba_entity_metric)
         fast = lcs.compute_matrix(cat_pool).to_numpy()
         # pylint: disable=protected-access
         slow = lcs._compute_matrix_python(cat_pool).to_numpy()
