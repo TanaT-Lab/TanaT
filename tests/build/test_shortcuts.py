@@ -5,6 +5,9 @@ Tests: quick-build helper functions.
 
 from __future__ import annotations
 
+import gc
+from pathlib import Path
+
 import polars as pl
 import pytest
 
@@ -13,7 +16,10 @@ from tanat import (
     build_intervals,
     build_states,
     build_trajectories,
+    get_workspace,
+    set_workspace,
 )
+from tanat.core import context
 from tanat.sequence.type.event.pool import EventSequencePool
 from tanat.sequence.type.interval.pool import IntervalSequencePool
 from tanat.sequence.type.state.pool import StateSequencePool
@@ -313,3 +319,192 @@ class TestValidationErrors:
                 start_column="t_start",
                 # end_column not passed → output end col defaults to "end"
             )
+
+
+# ---------------------------------------------------------------------------
+# 6 – Ephemeral stores (no store_name): location and garbage collection
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def fresh_workspace(tmp_path):
+    """Activate a fresh workspace for one test; restore the previous one after."""
+    # pylint: disable=protected-access
+    previous = context._active_ws
+    set_workspace(str(tmp_path / "ws"))
+    try:
+        yield get_workspace()
+    finally:
+        context.set_active_ws_instance(previous)
+
+
+def _quick_dirs(ws) -> list[str]:
+    """Names of every ``_quick_*`` directory at the root and under ``tmp/``."""
+    names = [p.name for p in ws.root.glob("_quick_*")]
+    if ws.tmp_dir.exists():
+        names += [p.name for p in ws.tmp_dir.glob("_quick_*")]
+    return names
+
+
+def _pool_store(pool) -> Path:
+    """Resolved store directory of *pool*."""
+    # pylint: disable=protected-access
+    return Path(pool._store.root_path)
+
+
+class TestEphemeralStores:
+    """Quick-build stores live under ``<root>/tmp`` and are removed on GC."""
+
+    def test_ephemeral_store_lives_under_tmp(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """Without store_name the store is under ``<root>/tmp`` and the pool works."""
+        pool = build_events(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            time_column=_SEQ_TIME,
+        )
+        store = _pool_store(pool)
+        assert store.parent == fresh_workspace.tmp_dir
+        assert store.name.startswith("_quick_event_")
+        assert len(pool.unique_ids) > 0
+
+    @pytest.mark.parametrize("kind", ["events", "intervals", "states"])
+    def test_each_sequence_shortcut_uses_tmp(
+        self, fresh_workspace, temporal_data_pl, kind
+    ) -> None:
+        """build_events / build_intervals / build_states all use ``<root>/tmp``."""
+        if kind == "events":
+            pool = build_events(
+                temporal_data=temporal_data_pl,
+                id_column=_SEQ_ID,
+                time_column=_SEQ_TIME,
+            )
+        elif kind == "intervals":
+            pool = build_intervals(
+                temporal_data=temporal_data_pl,
+                id_column=_SEQ_ID,
+                start_column=_SEQ_START,
+                end_column=_SEQ_END,
+            )
+        else:
+            # End derived from the next start: the fixture's intervals have gaps.
+            pool = build_states(
+                temporal_data=temporal_data_pl.drop(_SEQ_END),
+                id_column=_SEQ_ID,
+                start_column=_SEQ_START,
+            )
+        assert _pool_store(pool).parent == fresh_workspace.tmp_dir
+        assert _quick_dirs(fresh_workspace) == [_pool_store(pool).name]
+
+    def test_ten_builds_leave_nothing_after_gc(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """Ten quick builds, once dropped and collected, leave no ``_quick_*`` dir."""
+        for _ in range(10):
+            pool = build_events(
+                temporal_data=temporal_data_pl,
+                id_column=_SEQ_ID,
+                time_column=_SEQ_TIME,
+            )
+            assert _pool_store(pool).is_dir()
+            del pool
+        gc.collect()
+
+        assert _quick_dirs(fresh_workspace) == []
+        assert fresh_workspace.list_stores() == []
+
+    def test_explicit_store_name_persists_after_gc(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """An explicit store_name stays at the workspace root after GC."""
+        pool = build_events(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            time_column=_SEQ_TIME,
+            store_name="persistent_events",
+        )
+        store = _pool_store(pool)
+        assert store == fresh_workspace.root / "persistent_events"
+
+        del pool
+        gc.collect()
+
+        assert store.is_dir()
+        assert fresh_workspace.list_stores() == ["persistent_events"]
+
+    def test_trajectory_from_quick_subpools_survives_subpool_gc(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """Dropping the sub-pool variables keeps the trajectory pool readable."""
+        interval = build_intervals(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            start_column=_SEQ_START,
+            end_column=_SEQ_END,
+        )
+        event = build_events(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            time_column=_SEQ_TIME,
+        )
+        tpool = build_trajectories(pools={"admissions": interval, "events": event})
+        n_traj = len(tpool)
+        expected_ids = set(tpool.unique_ids)
+        sub_stores = [_pool_store(interval), _pool_store(event)]
+        del interval, event
+        gc.collect()
+
+        # Sub-pool stores are still there and the trajectory pool reads them.
+        assert all(s.is_dir() for s in sub_stores)
+        assert len(tpool) == n_traj
+        assert set(tpool.unique_ids) == expected_ids
+        first = tpool[tpool.unique_ids[0]]
+        assert first["admissions"].temporal_data(fmt="polars") is not None
+        assert first["events"].temporal_data(fmt="polars") is not None
+
+    def test_derived_view_keeps_store_alive(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """A copy of a quick pool still reads its data after the pool is dropped."""
+        pool = build_events(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            time_column=_SEQ_TIME,
+        )
+        view = pool.copy()
+        expected_ids = list(view.unique_ids)
+        store = _pool_store(pool)
+
+        del pool
+        gc.collect()
+
+        assert store.is_dir()
+        assert list(view.unique_ids) == expected_ids
+
+        del view
+        gc.collect()
+        assert _quick_dirs(fresh_workspace) == []
+
+    def test_trajectory_store_removed_once_all_collected(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """After the trajectory pool and its sub-pools are collected, nothing is left."""
+        interval = build_intervals(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            start_column=_SEQ_START,
+            end_column=_SEQ_END,
+        )
+        event = build_events(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            time_column=_SEQ_TIME,
+        )
+        tpool = build_trajectories(pools={"admissions": interval, "events": event})
+        assert _pool_store(tpool).parent == fresh_workspace.tmp_dir
+
+        del interval, event, tpool
+        gc.collect()
+
+        assert _quick_dirs(fresh_workspace) == []
