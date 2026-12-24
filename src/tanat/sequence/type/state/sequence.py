@@ -18,6 +18,7 @@ from ...base._describe import (
 from .settings import StateSequenceSettings
 
 if TYPE_CHECKING:
+    from ....metadata.sequence import TimeIndexInfo
     from ....store.sequence.store import SequenceStore
 
 
@@ -69,7 +70,9 @@ class StateSequence(Sequence, register_name="state"):
         )
 
     @classmethod
-    def _exprs_for_describe(cls, settings: StateSequenceSettings) -> list[pl.Expr]:
+    def _exprs_for_describe(
+        cls, settings: StateSequenceSettings, time_index: TimeIndexInfo
+    ) -> list[pl.Expr]:
         """Polars expressions for state-specific describe stats.
 
         Columns: ``length``, ``n_unique_entities``, ``temporal_span``,
@@ -80,7 +83,9 @@ class StateSequence(Sequence, register_name="state"):
             pl.len().alias("length"),
             _n_unique_entities_expr(settings.entity_features),
             _temporal_span_expr(settings.get_time_columns()),
-            *_duration_stats_exprs(settings.start_column, settings.end_column),
+            *_duration_stats_exprs(
+                settings.start_column, settings.end_column, time_index
+            ),
             _n_transitions_expr(settings.entity_features),
         ]
 

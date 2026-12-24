@@ -15,10 +15,15 @@ Test organisation
 from __future__ import annotations
 
 import warnings
+from datetime import date
 
 import polars as pl
 import pandas as pd
 import pytest
+
+from tanat.sequence.type.event.pool import EventSequencePool
+from tanat.sequence.type.interval.pool import IntervalSequencePool
+from tanat.sequence.type.state.pool import StateSequencePool
 
 # ---------------------------------------------------------------------------
 # Column-set constants
@@ -215,3 +220,50 @@ class TestSequenceDescribe:
         """describe() output for a single sequence is stable across runs."""
         result = sequence.describe()
         assert result.to_csv() == snapshot
+
+
+# ---------------------------------------------------------------------------
+# Date time index
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("pool_type", ["event", "interval", "state"])
+def test_date_index_std_is_duration(pool_type):
+    """A pl.Date time index gives Duration std columns (gap_std / duration_std)."""
+    df = pl.DataFrame(
+        {
+            "id": [1, 1, 1, 2, 2, 2],
+            "start": [date(2020, 1, 1), date(2020, 1, 4), date(2020, 1, 12)] * 2,
+            "end": [date(2020, 1, 3), date(2020, 1, 9), date(2020, 1, 20)] * 2,
+            "value": ["A", "B", "A", "C", "C", "D"],
+        }
+    )
+    if pool_type == "event":
+        builder = EventSequencePool.builder().add_dataframe(
+            df, id_column="id", features=["value"], time_column="start"
+        )
+        std_col = "gap_std"
+        pool_cls = EventSequencePool
+    elif pool_type == "interval":
+        builder = IntervalSequencePool.builder().add_dataframe(
+            df,
+            id_column="id",
+            features=["value"],
+            start_column="start",
+            end_column="end",
+        )
+        std_col = "duration_std"
+        pool_cls = IntervalSequencePool
+    else:
+        builder = StateSequencePool.builder().add_dataframe(
+            df, id_column="id", features=["value"], start_column="start"
+        )
+        std_col = "duration_std"
+        pool_cls = StateSequencePool
+    store = builder.build(f"describe_date_{pool_type}", exist_ok=True)
+    pool = pool_cls(store=store)
+
+    result = pool.describe(fmt="polars")
+
+    assert result.schema[std_col] == pl.Duration("us")
+    assert result[std_col].null_count() == 0
