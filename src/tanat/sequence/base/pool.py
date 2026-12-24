@@ -1065,7 +1065,8 @@ class SequencePool(
 
     def _describe_exprs(self) -> list[pl.Expr]:
         """Type-appropriate describe expressions for this pool."""
-        return self._target_seq_cls._exprs_for_describe(self.settings)
+        schema = self._frames.temporal().collect_schema()
+        return self._target_seq_cls._exprs_for_describe(self.settings, schema)
 
     @Cachable.cached_method()
     def _describe_result(self) -> pl.DataFrame:

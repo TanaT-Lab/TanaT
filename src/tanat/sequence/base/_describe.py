@@ -8,6 +8,14 @@ from __future__ import annotations
 
 import polars as pl
 
+from tanat.core.stats import std
+
+
+def _dtype_of(expr: pl.Expr, schema: pl.Schema) -> pl.DataType:
+    """Dtype ``expr`` resolves to on ``schema``, without collecting any data."""
+    return pl.LazyFrame(schema=schema).select(expr.alias("_")).collect_schema()["_"]
+
+
 # ---------------------------------------------------------------------------
 # Shared metrics (all sequence types)
 # ---------------------------------------------------------------------------
@@ -42,7 +50,9 @@ def _temporal_span_expr(time_cols: list[str]) -> pl.Expr:
 # ---------------------------------------------------------------------------
 
 
-def _duration_stats_exprs(start_col: str, end_col: str) -> list[pl.Expr]:
+def _duration_stats_exprs(
+    start_col: str, end_col: str, schema: pl.Schema
+) -> list[pl.Expr]:
     """Mean, median, and std of individual entity durations (``end - start``).
 
     Null values are skipped natively by Polars aggregations.
@@ -51,7 +61,7 @@ def _duration_stats_exprs(start_col: str, end_col: str) -> list[pl.Expr]:
     return [
         dur.mean().alias("mean_duration"),
         dur.median().alias("median_duration"),
-        dur.std().alias("duration_std"),
+        std(dur, _dtype_of(dur, schema)).alias("duration_std"),
     ]
 
 
@@ -65,9 +75,10 @@ def _median_gap_expr(time_col: str) -> pl.Expr:
     return pl.col(time_col).diff().median().alias("median_gap")
 
 
-def _gap_std_expr(time_col: str) -> pl.Expr:
+def _gap_std_expr(time_col: str, schema: pl.Schema) -> pl.Expr:
     """Standard deviation of inter-event gaps (``diff().std()`` on the time column)."""
-    return pl.col(time_col).diff().std().alias("gap_std")
+    gap = pl.col(time_col).diff()
+    return std(gap, _dtype_of(gap, schema)).alias("gap_std")
 
 
 # ---------------------------------------------------------------------------

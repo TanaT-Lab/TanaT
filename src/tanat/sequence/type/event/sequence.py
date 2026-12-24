@@ -62,7 +62,9 @@ class EventSequence(Sequence, register_name="event"):
         )
 
     @classmethod
-    def _exprs_for_describe(cls, settings: EventSequenceSettings) -> list[pl.Expr]:
+    def _exprs_for_describe(
+        cls, settings: EventSequenceSettings, schema: pl.Schema
+    ) -> list[pl.Expr]:
         """Polars expressions for event-specific describe stats.
 
         Columns: ``length``, ``n_unique_entities``, ``temporal_span``,
@@ -73,5 +75,5 @@ class EventSequence(Sequence, register_name="event"):
             _n_unique_entities_expr(settings.entity_features),
             _temporal_span_expr(settings.get_time_columns()),
             _median_gap_expr(settings.time_column),
-            _gap_std_expr(settings.time_column),
+            _gap_std_expr(settings.time_column, schema),
         ]

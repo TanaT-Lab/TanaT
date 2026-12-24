@@ -581,14 +581,15 @@ class Sequence(
 
     @classmethod
     @abstractmethod
-    def _exprs_for_describe(cls, settings) -> list[pl.Expr]:
+    def _exprs_for_describe(cls, settings, schema: pl.Schema) -> list[pl.Expr]:
         """
         Return the type-specific Polars expressions for :meth:`describe`.
         """
 
     def _describe_exprs(self) -> list[pl.Expr]:
         """Type-appropriate describe expressions for this sequence."""
-        return type(self)._exprs_for_describe(self.settings)
+        schema = self._frames.temporal().collect_schema()
+        return type(self)._exprs_for_describe(self.settings, schema)
 
     @Cachable.cached_method()
     def _describe_result(self) -> pl.DataFrame:
