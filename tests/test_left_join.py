@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
-"""Tests for ``tanat.core.join.left_join``.
+"""Tests for ``tanat.core.join.left_join`` and the ban on raw left joins.
 
 Every left join in ``src/tanat`` must go through ``left_join``, which keeps
-the left row order. The ban on raw left joins is an AST rule in
-``test_polars_rules.py``.
+the left row order. Polars does not keep it for lazy joins by default, and
+TanaT reads join results by position.
 """
 
 from __future__ import annotations
+
+import ast
+from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
 from tanat.core.join import left_join
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC_ROOT = REPO_ROOT / "src" / "tanat"
+JOIN_FILE = SRC_ROOT / "core" / "join.py"
 
 N = 5000
 
@@ -81,3 +88,42 @@ def test_other_keywords_are_forwarded() -> None:
     out = left_join(left, right, left_on="id", right_on="key", suffix="_r")
     assert out["id"].to_list() == [2, 1, 3]
     assert out["v_r"].to_list() == [200, 100, None]
+
+
+def _find_raw_left_joins(source: str, filename: str) -> list[str]:
+    """Return ``file:line`` for each ``<expr>.join(..., how="left")`` call."""
+    offenders = []
+    for node in ast.walk(ast.parse(source, filename=filename)):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "join"
+        ):
+            continue
+        for kw in node.keywords:
+            if (
+                kw.arg == "how"
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value == "left"
+            ):
+                offenders.append(f"{filename}:{node.lineno}")
+    return offenders
+
+
+def test_guard_detects_raw_left_join() -> None:
+    sample = 'df.join(other, on="id", how="left")\ndf.join(other, on="id")\n'
+    assert _find_raw_left_joins(sample, "sample.py") == ["sample.py:1"]
+
+
+def test_no_raw_left_join_in_src() -> None:
+    offenders: list[str] = []
+    for path in sorted(SRC_ROOT.rglob("*.py")):
+        if path == JOIN_FILE:
+            continue
+        rel = path.relative_to(REPO_ROOT).as_posix()
+        offenders += _find_raw_left_joins(path.read_text(), rel)
+    assert (
+        not offenders
+    ), "raw left join(s), use tanat.core.join.left_join instead: " + ", ".join(
+        offenders
+    )

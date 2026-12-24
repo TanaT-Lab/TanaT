@@ -42,6 +42,7 @@ from .view_mixin import SequenceViewMixin
 from ...zeroing import T0Setter, _T0
 
 if TYPE_CHECKING:
+    from ...metadata.sequence import TimeIndexInfo
     from ...store.sequence.store import SequenceStore
     from .settings import SequenceSettings
     from ...trajectory.pool import TrajectoryPool
@@ -1065,8 +1066,9 @@ class SequencePool(
 
     def _describe_exprs(self) -> list[pl.Expr]:
         """Type-appropriate describe expressions for this pool."""
-        schema = self._frames.temporal().collect_schema()
-        return self._target_seq_cls._exprs_for_describe(self.settings, schema)
+        return self._target_seq_cls._exprs_for_describe(
+            self.settings, self.metadata.time_index
+        )
 
     @Cachable.cached_method()
     def _describe_result(self) -> pl.DataFrame:
