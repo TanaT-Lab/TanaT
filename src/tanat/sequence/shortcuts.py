@@ -5,11 +5,10 @@ Quick-build helpers for sequence pools.
 
 from __future__ import annotations
 
-from uuid import uuid4
-
 import pandas as pd
 import polars as pl
 
+from ..core.workspace import new_ephemeral_store, remove_store_on_collect
 from ..store.base.utils import (
     get_column_names,
     infer_features,
@@ -64,8 +63,9 @@ def build_events(
         time_column: Name of the timestamp column.
         static_data: Optional DataFrame or LazyFrame with per-id static
             features.  Must contain a column named ``id_column`` for joining.
-        store_name: Name for the on-disk store.  When ``None`` a unique name
-            is generated automatically (``_quick_event_<hex8>``).
+        store_name: Name for the on-disk store.  When ``None`` an ephemeral
+            store is created under ``<workspace>/tmp/`` and deleted when the
+            returned pool is garbage-collected.
 
     Returns:
         A ready-to-use :class:`EventSequencePool`.
@@ -90,12 +90,16 @@ def build_events(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
+    ephemeral = not store_name
     store_path = builder.build(
-        store_name or f"_quick_event_{uuid4().hex[:8]}", exist_ok=True
+        new_ephemeral_store("event") if ephemeral else store_name, exist_ok=True
     )
-    return EventSequencePool(
+    pool = EventSequencePool(
         store=store_path, id_column=id_column, time_column=time_column
     )
+    if ephemeral:
+        remove_store_on_collect(pool, store_path)
+    return pool
 
 
 def build_intervals(
@@ -120,8 +124,9 @@ def build_intervals(
         end_column: Name of the interval end column.
         static_data: Optional DataFrame or LazyFrame with per-id static
             features.
-        store_name: Name for the on-disk store.  When ``None`` a unique name
-            is generated automatically (``_quick_interval_<hex8>``).
+        store_name: Name for the on-disk store.  When ``None`` an ephemeral
+            store is created under ``<workspace>/tmp/`` and deleted when the
+            returned pool is garbage-collected.
 
     Returns:
         A ready-to-use :class:`IntervalSequencePool`.
@@ -148,15 +153,19 @@ def build_intervals(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
+    ephemeral = not store_name
     store_path = builder.build(
-        store_name or f"_quick_interval_{uuid4().hex[:8]}", exist_ok=True
+        new_ephemeral_store("interval") if ephemeral else store_name, exist_ok=True
     )
-    return IntervalSequencePool(
+    pool = IntervalSequencePool(
         store=store_path,
         id_column=id_column,
         start_column=start_column,
         end_column=end_column,
     )
+    if ephemeral:
+        remove_store_on_collect(pool, store_path)
+    return pool
 
 
 def build_states(
@@ -185,8 +194,9 @@ def build_states(
             derives end values automatically.
         static_data: Optional DataFrame or LazyFrame with per-id static
             features.
-        store_name: Name for the on-disk store.  When ``None`` a unique name
-            is generated automatically (``_quick_state_<hex8>``).
+        store_name: Name for the on-disk store.  When ``None`` an ephemeral
+            store is created under ``<workspace>/tmp/`` and deleted when the
+            returned pool is garbage-collected.
 
     Returns:
         A ready-to-use :class:`StateSequencePool`.
@@ -228,12 +238,16 @@ def build_states(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
+    ephemeral = not store_name
     store_path = builder.build(
-        store_name or f"_quick_state_{uuid4().hex[:8]}", exist_ok=True
+        new_ephemeral_store("state") if ephemeral else store_name, exist_ok=True
     )
-    return StateSequencePool(
+    pool = StateSequencePool(
         store=store_path,
         id_column=id_column,
         start_column=start_column,
         end_column=end_column or "end",
     )
+    if ephemeral:
+        remove_store_on_collect(pool, store_path)
+    return pool

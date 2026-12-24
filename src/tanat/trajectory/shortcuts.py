@@ -5,12 +5,13 @@ Quick-build helper for trajectory pools.
 
 from __future__ import annotations
 
+import weakref
 from typing import TYPE_CHECKING
-from uuid import uuid4
 
 import pandas as pd
 import polars as pl
 
+from ..core.workspace import new_ephemeral_store, remove_store_on_collect
 from ..store.base.utils import infer_features, validate_required_columns
 from .pool import TrajectoryPool
 
@@ -40,8 +41,11 @@ def build_trajectories(
             static features.  When provided, ``id_column`` must also be set.
         id_column: Name of the id column in ``static_data``.  Required when
             ``static_data`` is not ``None``.  Ignored otherwise.
-        store_name: Name for the on-disk store.  When ``None`` a unique name
-            is generated automatically (``_quick_trajectory_<hex8>``).
+        store_name: Name for the on-disk store.  When ``None`` an ephemeral
+            store is created under ``<workspace>/tmp/`` and deleted when the
+            returned pool is garbage-collected.  The sub-pools are kept alive
+            for as long as the returned pool, since the trajectory store reads
+            their store directories by path.
 
     Returns:
         A ready-to-use :class:`TrajectoryPool`.
@@ -62,7 +66,8 @@ def build_trajectories(
             "``id_column`` must be provided when ``static_data`` is not None."
         )
 
-    store_name = store_name or f"_quick_trajectory_{uuid4().hex[:8]}"
+    ephemeral = not store_name
+    target = new_ephemeral_store("trajectory") if ephemeral else store_name
 
     builder = TrajectoryPool.builder()
     for alias, pool in pools.items():
@@ -76,7 +81,21 @@ def build_trajectories(
             features=infer_features(static_data, exclude={id_column}),
         )
 
-    store_path = builder.build(store_name, exist_ok=True)
+    store_path = builder.build(target, exist_ok=True)
     if id_column is None:
         id_column = "id"  # Fallback default
-    return TrajectoryPool(store=store_path, id_column=id_column)
+    tpool = TrajectoryPool(store=store_path, id_column=id_column)
+    # The trajectory store links each sub-pool's store by path, so a sub-pool
+    # must not be collected (and its store deleted) while the trajectory pool
+    # or a view derived from it is alive. Hold the sub-pools on the store,
+    # which derived views share, and on the pool itself.
+    sub_pools = tuple(pools.values())
+    tpool._store._sub_pools = sub_pools  # pylint: disable=protected-access
+    weakref.finalize(tpool, _release_sub_pools, sub_pools)
+    if ephemeral:
+        remove_store_on_collect(tpool, store_path)
+    return tpool
+
+
+def _release_sub_pools(sub_pools: tuple[SequencePool, ...]) -> None:
+    """No-op finalizer: its argument keeps *sub_pools* alive until it runs."""
