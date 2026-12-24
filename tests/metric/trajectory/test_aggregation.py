@@ -501,3 +501,86 @@ class TestStaticMetricMatrix:
             [[agg(sub[id_i], sub[id_j]) for id_j in ids] for id_i in ids]
         )
         np.testing.assert_allclose(arr, expected, atol=1e-5, equal_nan=True)
+
+
+class TestStaticMetricCrossMatrix:
+    """Static metric is part of compute_cross_matrix, consistent with scalar calls."""
+
+    @pytest.fixture
+    def static_agg(self):
+        return AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"},
+            static_metric=lambda x, y: abs(float(x["score"]) - float(y["score"])),
+            static_metric_weight=1.0,
+        )
+
+    @pytest.fixture
+    def pool_rows(self, small_traj_pool):
+        """Five trajectories whose static rows are in reverse ``unique_ids`` order."""
+        sub = small_traj_pool.subset(small_traj_pool.unique_ids[:5])
+        ids = list(sub.unique_ids)
+        sub.add_static_features(
+            pl.DataFrame({"id": ids[::-1], "score": [float(i) for i in ids[::-1]]})
+        )
+        return sub
+
+    @pytest.fixture
+    def pool_cols(self, small_traj_pool):
+        """Five trajectories, overlapping partly with rows, static rows in order."""
+        sub = small_traj_pool.subset(small_traj_pool.unique_ids[2:7])
+        ids = list(sub.unique_ids)
+        sub.add_static_features(
+            pl.DataFrame({"id": ids, "score": [float(i) for i in ids]})
+        )
+        return sub
+
+    def test_cross_matrix_equals_scalar_calls(
+        self, pool_rows, pool_cols, static_agg
+    ) -> None:
+        """cross[i, j] == metric(pool_rows[id_i], pool_cols[id_j]) for every cell."""
+        cross = np.asarray(static_agg.compute_cross_matrix(pool_rows, pool_cols))
+        ids_r = list(pool_rows.unique_ids)
+        ids_c = list(pool_cols.unique_ids)
+        expected = np.array(
+            [
+                [static_agg(pool_rows[id_i], pool_cols[id_j]) for id_j in ids_c]
+                for id_i in ids_r
+            ]
+        )
+        assert cross.shape == (len(ids_r), len(ids_c))
+        np.testing.assert_allclose(cross, expected, atol=1e-5, equal_nan=True)
+
+    def test_cross_on_same_pool_equals_matrix(self, pool_rows, static_agg) -> None:
+        """compute_cross_matrix(pool, pool) == compute_matrix(pool)."""
+        cross = np.asarray(static_agg.compute_cross_matrix(pool_rows, pool_rows))
+        matrix = static_agg.compute_matrix(pool_rows).to_numpy()
+        np.testing.assert_allclose(cross, matrix, atol=1e-5, equal_nan=True)
+
+    def test_cross_partial_static_matches_scalar(self, small_traj_pool) -> None:
+        """IDs without a static value get the same static distance in the cross
+        matrix as in a scalar call."""
+        rows = small_traj_pool.subset(small_traj_pool.unique_ids[:5])
+        ids_r = list(rows.unique_ids)
+        rows.add_static_features(
+            pl.DataFrame({"id": ids_r[:3], "score": [float(i) for i in ids_r[:3]]})
+        )
+        cols = small_traj_pool.subset(small_traj_pool.unique_ids[3:8])
+        ids_c = list(cols.unique_ids)
+        cols.add_static_features(
+            pl.DataFrame({"id": ids_c[2:], "score": [float(i) for i in ids_c[2:]]})
+        )
+
+        def cmp(x, y) -> float:
+            if x["score"] is None or y["score"] is None:
+                return 0.5
+            return abs(float(x["score"]) - float(y["score"]))
+
+        agg = AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"},
+            static_metric=cmp,
+        )
+        cross = np.asarray(agg.compute_cross_matrix(rows, cols))
+        expected = np.array(
+            [[agg(rows[id_i], cols[id_j]) for id_j in ids_c] for id_i in ids_r]
+        )
+        np.testing.assert_allclose(cross, expected, atol=1e-5, equal_nan=True)

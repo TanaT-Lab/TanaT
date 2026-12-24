@@ -352,9 +352,7 @@ class AggregationTrajectoryMetric(TrajectoryMetric, register_name="aggregation")
 
         # step 2 -- compute distances with the static metric
         if self._static_metric is not None:
-            expanded_list.append(
-                self._static_metric.compute_matrix(pool_rows, pool_cols)
-            )
+            expanded_list.append(self._compute_static_matrix(pool_rows, pool_cols))
             weight_list.append(self._static_metric_weight)
 
         # step 3 -- aggregate the distances
