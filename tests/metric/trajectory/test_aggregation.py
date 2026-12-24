@@ -423,3 +423,81 @@ class TestMemmapChunked:
         dm = agg.compute_matrix(small_traj_pool, store_path=str(tmp_path))
         assert dm.is_memmap
         assert (tmp_path / "metadata.json").exists()
+
+
+class TestStaticMetricMatrix:
+    """Static metric is part of compute_matrix, consistent with scalar calls."""
+
+    @pytest.fixture
+    def static_pool(self, small_traj_pool):
+        """Six trajectories with a `score` static feature whose rows are
+        stored in the reverse of ``unique_ids`` order."""
+        sub = small_traj_pool.subset(small_traj_pool.unique_ids[:6])
+        ids = list(sub.unique_ids)
+        sub.add_static_features(
+            pl.DataFrame({"id": ids[::-1], "score": [float(i) for i in ids[::-1]]})
+        )
+        return sub
+
+    @pytest.fixture
+    def static_agg(self):
+        return AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"},
+            static_metric=lambda x, y: abs(float(x["score"]) - float(y["score"])),
+            static_metric_weight=1.0,
+        )
+
+    def test_matrix_equals_scalar_calls(self, static_pool, static_agg) -> None:
+        """compute_matrix[i, j] == metric(traj_i, traj_j) for every pair."""
+        dm = static_agg.compute_matrix(static_pool)
+        arr = dm.to_numpy()
+        ids = list(dm.ids)
+        expected = np.array(
+            [
+                [static_agg(static_pool[id_i], static_pool[id_j]) for id_j in ids]
+                for id_i in ids
+            ]
+        )
+        np.testing.assert_allclose(arr, expected, atol=1e-5, equal_nan=True)
+
+    def test_static_contributes_to_matrix(self, static_pool, static_agg) -> None:
+        """Adding the static metric changes the matrix compared to no static."""
+        plain = AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"}
+        )
+        with_static = static_agg.compute_matrix(static_pool).to_numpy()
+        without = plain.compute_matrix(static_pool).to_numpy()
+        assert not np.allclose(with_static, without, equal_nan=True)
+
+    def test_store_path_matches_in_memory(self, static_pool, static_agg, tmp_path) -> None:
+        """Stored matrix equals the in-memory one when static metric is used."""
+        dm_mem = static_agg.compute_matrix(static_pool)
+        dm_disk = static_agg.compute_matrix(static_pool, store_path=str(tmp_path))
+        assert dm_disk.is_memmap
+        np.testing.assert_allclose(
+            dm_mem.to_numpy(), dm_disk.to_numpy(), atol=1e-5, equal_nan=True
+        )
+
+    def test_partial_static_matches_scalar(self, small_traj_pool) -> None:
+        """IDs without a static value get the same static distance in the matrix
+        as in a scalar call."""
+        sub = small_traj_pool.subset(small_traj_pool.unique_ids[:6])
+        ids = list(sub.unique_ids)
+        sub.add_static_features(
+            pl.DataFrame({"id": ids[:4], "score": [float(i) for i in ids[:4]]})
+        )
+
+        def cmp(x, y) -> float:
+            if x["score"] is None or y["score"] is None:
+                return 0.5
+            return abs(float(x["score"]) - float(y["score"]))
+
+        agg = AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"},
+            static_metric=cmp,
+        )
+        arr = agg.compute_matrix(sub).to_numpy()
+        expected = np.array(
+            [[agg(sub[id_i], sub[id_j]) for id_j in ids] for id_i in ids]
+        )
+        np.testing.assert_allclose(arr, expected, atol=1e-5, equal_nan=True)
