@@ -113,27 +113,15 @@ def _wipe_matrix(path: Path) -> None:
             f.unlink()
 
 
-def _parse_and_validate_metadata(
-    path: Path,
-    n: int,
-    ids: list,
-    metric_config: dict,
-) -> tuple[dict, dict] | tuple[None, None]:
-    """Read and cross-validate the three storage files.
-
-    Checks that all three files exist, that ``metadata.json`` matches the
-    expected ``n``, ``ids`` and ``metric_config``, and that both JSON files
-    are parseable.
+def _read_stored_files(path: Path) -> tuple[dict, dict] | tuple[None, None]:
+    """Read the stored metadata and progress files.
 
     Args:
         path: Resolved storage directory.
-        n: Expected matrix dimension.
-        ids: Expected identifiers (order-sensitive).
-        metric_config: Current metric ``to_config()`` dict.
 
     Returns:
-        ``(meta, progress)`` dicts when everything is consistent,
-        ``(None, None)`` on any mismatch or I/O error.
+        ``(meta, progress)`` dicts when all three storage files exist and both
+        JSON files parse to objects, ``(None, None)`` otherwise.
     """
     metadata_path = path / "metadata.json"
     progress_path = path / "progress.json"
@@ -148,14 +136,24 @@ def _parse_and_validate_metadata(
     except (json.JSONDecodeError, OSError):
         return None, None
 
-    if meta.get("ids") != list(ids):
-        return None, None
-    if meta.get("shape") != [n, n]:
-        return None, None
-    if meta.get("metric_config") != metric_config:
+    if not (isinstance(meta, dict) and isinstance(progress, dict)):
         return None, None
 
     return meta, progress
+
+
+def _identity_differs(meta: dict, n: int, ids: list) -> bool:
+    """Check whether stored ids or shape differ from the current pool.
+
+    Args:
+        meta: Parsed ``metadata.json`` dict.
+        n: Expected matrix dimension.
+        ids: Expected identifiers (order-sensitive).
+
+    Returns:
+        ``True`` when the stored ids or shape do not match ``ids`` and ``n``.
+    """
+    return meta.get("ids") != list(ids) or meta.get("shape") != [n, n]
 
 
 def open_or_create_matrix(
@@ -172,6 +170,8 @@ def open_or_create_matrix(
 
     If a compatible matrix already exists on disk and ``resume=True``,
     it is reopened. Otherwise, a fresh NaN-filled memmap is created.
+    A stored matrix computed for other ids or shape is never silently
+    overwritten while ``resume=True``.
 
     Args:
         storage: Storage configuration.
@@ -188,13 +188,29 @@ def open_or_create_matrix(
         - *completed_chunks*: number of chunks already flushed (0 if fresh).
         - *is_complete*: ``True`` when the matrix is fully computed and
           callers should return it immediately without further work.
+
+    Raises:
+        ValueError: If the stored matrix on disk was computed for different
+            ids or shape and ``storage.resume`` is ``True``. Nothing on disk
+            is modified in that case.
     """
     path = resolve_path(storage.store_path)
     path.mkdir(parents=True, exist_ok=True)
 
     matrix_path = path / "matrix.dat"
 
-    _, progress = _parse_and_validate_metadata(path, n, ids, metric_config)
+    meta, progress = _read_stored_files(path)
+    if meta is not None and _identity_differs(meta, n, ids):
+        if storage.resume:
+            raise ValueError(
+                f"Stored matrix at '{path}' was computed for different ids or "
+                f"shape (stored shape {meta.get('shape')}, requested {[n, n]}). "
+                "Use another store_path, or pass resume=False to overwrite it."
+            )
+        progress = None  # explicit overwrite requested
+    elif meta is not None and meta.get("metric_config") != metric_config:
+        progress = None  # cache invalidation: metric parameters changed
+
     # Wipe when: validation failed (progress is None), or resume explicitly disabled
     should_create_fresh = progress is None or not storage.resume
 

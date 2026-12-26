@@ -6,6 +6,7 @@ Tests: StorageOptions, compute_metric_config, open_or_create_matrix, save_matrix
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +21,7 @@ from tanat.metric._storage import (
     save_progress,
 )
 from tanat.metric.sequence import LinearPairwiseSequenceMetric
+from tanat.metric.trajectory import AggregationTrajectoryMetric
 
 # ---------------------------------------------------------------------------
 # StorageOptions
@@ -147,19 +149,85 @@ class TestOpenOrCreateMatrix:
         assert not is_complete
         assert np.all(np.isnan(mm2))
 
-    def test_ids_mismatch_wipes(self, tmp_path) -> None:
-        """Pool ids changed → delete and recreate."""
-        storage = StorageOptions(store_path=str(tmp_path))
-        open_or_create_matrix(storage, 3, self._IDS, self._CONFIG)
+    def _store_matrix(self, storage: StorageOptions) -> None:
+        """Write a matrix and progress for ``_IDS`` so that files exist on disk."""
+        mm, _, _, _ = open_or_create_matrix(storage, 3, self._IDS, self._CONFIG)
+        mm[0, 1] = 0.42
+        mm.flush()
         save_progress(storage, completed_chunks=1)
 
+    @staticmethod
+    def _snapshot_files(path: Path) -> dict[str, bytes]:
+        """Return the raw bytes of the three storage files."""
+        return {
+            name: (path / name).read_bytes()
+            for name in ("matrix.dat", "metadata.json", "progress.json")
+        }
+
+    def test_ids_mismatch_raises(self, tmp_path) -> None:
+        """Stored ids [a, b, c] with resume=True and ids [a, b] → ValueError, files untouched."""
+        storage = StorageOptions(store_path=str(tmp_path))
+        self._store_matrix(storage)
+        before = self._snapshot_files(tmp_path)
+
+        with pytest.raises(ValueError, match=re.escape(str(tmp_path))):
+            open_or_create_matrix(storage, 2, self._IDS[:2], self._CONFIG)
+
+        assert self._snapshot_files(tmp_path) == before
+
+    def test_ids_order_mismatch_raises(self, tmp_path) -> None:
+        """Same ids in another order with resume=True → ValueError (order-sensitive)."""
+        storage = StorageOptions(store_path=str(tmp_path))
+        self._store_matrix(storage)
+        before = self._snapshot_files(tmp_path)
+
+        reordered = list(reversed(self._IDS))
+        with pytest.raises(ValueError):
+            open_or_create_matrix(storage, 3, reordered, self._CONFIG)
+
+        assert self._snapshot_files(tmp_path) == before
+
+    def test_shape_mismatch_raises(self, tmp_path) -> None:
+        """Stored shape differs from n with the same ids and resume=True → ValueError."""
+        storage = StorageOptions(store_path=str(tmp_path))
+        self._store_matrix(storage)
+        meta_path = tmp_path / "metadata.json"
+        meta = json.loads(meta_path.read_text())
+        meta["shape"] = [5, 5]
+        meta_path.write_text(json.dumps(meta))
+        before = self._snapshot_files(tmp_path)
+
+        with pytest.raises(ValueError, match=re.escape(str(tmp_path))):
+            open_or_create_matrix(storage, 3, self._IDS, self._CONFIG)
+
+        assert self._snapshot_files(tmp_path) == before
+
+    def test_ids_mismatch_resume_false_recreates(self, tmp_path) -> None:
+        """Ids differ with resume=False → fresh matrix for the new ids, no error."""
+        storage = StorageOptions(store_path=str(tmp_path), resume=False)
+        self._store_matrix(storage)
+
         new_ids = ["a", "b", "c"]
-        _, is_resuming, completed, is_complete = open_or_create_matrix(
+        mm, is_resuming, completed, is_complete = open_or_create_matrix(
             storage, 3, new_ids, self._CONFIG
         )
         assert not is_resuming
         assert completed == 0
         assert not is_complete
+        assert np.all(np.isnan(mm))
+        assert json.loads((tmp_path / "metadata.json").read_text())["ids"] == new_ids
+
+    def test_ids_mismatch_then_resume_false_overwrites_on_resume_true(self, tmp_path) -> None:
+        """After an explicit resume=False overwrite, the new ids resume normally."""
+        self._store_matrix(StorageOptions(store_path=str(tmp_path)))
+        new_ids = ["a", "b", "c"]
+        open_or_create_matrix(
+            StorageOptions(store_path=str(tmp_path), resume=False), 3, new_ids, self._CONFIG
+        )
+        _, is_resuming, _, _ = open_or_create_matrix(
+            StorageOptions(store_path=str(tmp_path)), 3, new_ids, self._CONFIG
+        )
+        assert is_resuming
 
     def test_accepts_path_object(self, tmp_path) -> None:
         """store_path as Path object works (resolve_path handles it)."""
@@ -242,3 +310,40 @@ class TestSaveProgress:
         save_progress(storage, completed_chunks=3, status="complete")
         prog = json.loads((tmp_path / "progress.json").read_text())
         assert prog["status"] == "complete"
+
+
+# ---------------------------------------------------------------------------
+# End-to-end: compute_matrix on a store_path shared by two pools
+# ---------------------------------------------------------------------------
+
+
+class TestStoreIdentityEndToEnd:
+    """Reusing a store_path for a pool with different ids must not wipe the first matrix."""
+
+    def test_trajectory_metric_raises_on_subset(self, small_traj_pool, tmp_path) -> None:
+        """compute_matrix(pool) then compute_matrix(subset) with resume=True → ValueError."""
+        metric = AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"}
+        )
+        ids = list(small_traj_pool.unique_ids)
+        metric.compute_matrix(small_traj_pool, store_path=str(tmp_path))
+        before = (tmp_path / "matrix.dat").read_bytes()
+
+        sub = small_traj_pool.subset(ids[:5])
+        with pytest.raises(ValueError, match=re.escape(str(tmp_path))):
+            metric.compute_matrix(sub, store_path=str(tmp_path))
+
+        assert (tmp_path / "matrix.dat").read_bytes() == before
+
+    def test_sequence_metric_raises_on_subset(self, cat_pool, tmp_path) -> None:
+        """Sequence metric: compute_matrix(pool) then compute_matrix(subset) → ValueError."""
+        metric = LinearPairwiseSequenceMetric()
+        ids = list(cat_pool.unique_ids)
+        metric.compute_matrix(cat_pool, store_path=str(tmp_path))
+        before = (tmp_path / "matrix.dat").read_bytes()
+
+        sub = cat_pool.subset(ids[:5])
+        with pytest.raises(ValueError, match=re.escape(str(tmp_path))):
+            metric.compute_matrix(sub, store_path=str(tmp_path))
+
+        assert (tmp_path / "matrix.dat").read_bytes() == before
