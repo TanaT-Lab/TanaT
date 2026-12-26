@@ -18,6 +18,35 @@ from tanat.metric.trajectory import (
 )
 from tanat.metric.matrix import DistanceMatrix
 
+
+def _permute_static_rows(monkeypatch, pool, permute) -> None:
+    """Make ``pool.static_data`` return its polars rows permuted by *permute*.
+
+    The store always hands static rows back in ``unique_ids`` order, so the
+    realignment in ``_static_positions`` would otherwise see the identity.
+    Only the pool instance is patched; scalar calls read each trajectory's
+    own static data and keep the true values.
+    """
+    real_static_data = pool.static_data
+
+    def static_data(features=None, fmt="pandas", use_arrow=True):
+        frame = real_static_data(features=features, fmt="polars", use_arrow=use_arrow)
+        if frame is None:
+            return None
+        frame = permute(frame)
+        return frame if fmt == "polars" else frame.to_pandas()
+
+    monkeypatch.setattr(pool, "static_data", static_data)
+
+
+def _reverse(frame: pl.DataFrame) -> pl.DataFrame:
+    return frame.reverse()
+
+
+def _rotate(frame: pl.DataFrame, k: int) -> pl.DataFrame:
+    return pl.concat([frame[k:], frame[:k]])
+
+
 # ---------------------------------------------------------------------------
 # Validation
 # ---------------------------------------------------------------------------
@@ -430,8 +459,7 @@ class TestStaticMetricMatrix:
 
     @pytest.fixture
     def static_pool(self, small_traj_pool):
-        """Six trajectories with a `score` static feature whose rows are
-        stored in the reverse of ``unique_ids`` order."""
+        """Six trajectories with a `score` static feature, one row each."""
         sub = small_traj_pool.subset(small_traj_pool.unique_ids[:6])
         ids = list(sub.unique_ids)
         sub.add_static_features(
@@ -452,6 +480,29 @@ class TestStaticMetricMatrix:
         dm = static_agg.compute_matrix(static_pool)
         arr = dm.to_numpy()
         ids = list(dm.ids)
+        expected = np.array(
+            [
+                [static_agg(static_pool[id_i], static_pool[id_j]) for id_j in ids]
+                for id_i in ids
+            ]
+        )
+        np.testing.assert_allclose(arr, expected, atol=1e-5, equal_nan=True)
+
+    def test_matrix_realigns_rotated_static_rows(
+        self, static_pool, static_agg, monkeypatch
+    ) -> None:
+        """Static rows served rotated out of ``unique_ids`` order are realigned:
+        compute_matrix[i, j] still equals the scalar call for every pair.
+
+        A rotation rather than a reversal: with ``score == id`` a reversal is
+        an isometry of ``|score_i - score_j|`` and would not be detected."""
+        _permute_static_rows(monkeypatch, static_pool, lambda f: _rotate(f, 2))
+        ids = list(static_pool.unique_ids)
+        served = static_pool.static_data(fmt="polars")[
+            static_pool.settings.id_column
+        ].to_list()
+        assert served != ids
+        arr = static_agg.compute_matrix(static_pool).to_numpy()
         expected = np.array(
             [
                 [static_agg(static_pool[id_i], static_pool[id_j]) for id_j in ids]
@@ -516,7 +567,7 @@ class TestStaticMetricCrossMatrix:
 
     @pytest.fixture
     def pool_rows(self, small_traj_pool):
-        """Five trajectories whose static rows are in reverse ``unique_ids`` order."""
+        """Five trajectories with a `score` static feature, one row each."""
         sub = small_traj_pool.subset(small_traj_pool.unique_ids[:5])
         ids = list(sub.unique_ids)
         sub.add_static_features(
@@ -526,7 +577,7 @@ class TestStaticMetricCrossMatrix:
 
     @pytest.fixture
     def pool_cols(self, small_traj_pool):
-        """Five trajectories, overlapping partly with rows, static rows in order."""
+        """Five trajectories, overlapping partly with rows, one static row each."""
         sub = small_traj_pool.subset(small_traj_pool.unique_ids[2:7])
         ids = list(sub.unique_ids)
         sub.add_static_features(
@@ -548,6 +599,33 @@ class TestStaticMetricCrossMatrix:
             ]
         )
         assert cross.shape == (len(ids_r), len(ids_c))
+        np.testing.assert_allclose(cross, expected, atol=1e-5, equal_nan=True)
+
+    def test_cross_matrix_realigns_shuffled_static_rows(
+        self, pool_rows, pool_cols, static_agg, monkeypatch
+    ) -> None:
+        """Static rows of both pools served out of ``unique_ids`` order (rows
+        reversed, columns rotated) are realigned: every cross cell equals the
+        scalar call."""
+        _permute_static_rows(monkeypatch, pool_rows, _reverse)
+        _permute_static_rows(monkeypatch, pool_cols, lambda f: _rotate(f, 2))
+        ids_r = list(pool_rows.unique_ids)
+        ids_c = list(pool_cols.unique_ids)
+        served_r = pool_rows.static_data(fmt="polars")[
+            pool_rows.settings.id_column
+        ].to_list()
+        served_c = pool_cols.static_data(fmt="polars")[
+            pool_cols.settings.id_column
+        ].to_list()
+        assert served_r != ids_r
+        assert served_c != ids_c
+        cross = np.asarray(static_agg.compute_cross_matrix(pool_rows, pool_cols))
+        expected = np.array(
+            [
+                [static_agg(pool_rows[id_i], pool_cols[id_j]) for id_j in ids_c]
+                for id_i in ids_r
+            ]
+        )
         np.testing.assert_allclose(cross, expected, atol=1e-5, equal_nan=True)
 
     def test_cross_on_same_pool_equals_matrix(self, pool_rows, static_agg) -> None:
