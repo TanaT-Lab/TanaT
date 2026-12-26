@@ -18,6 +18,35 @@ from tanat.metric.trajectory import (
 )
 from tanat.metric.matrix import DistanceMatrix
 
+
+def _permute_static_rows(monkeypatch, pool, permute) -> None:
+    """Make ``pool.static_data`` return its polars rows permuted by *permute*.
+
+    The store always hands static rows back in ``unique_ids`` order, so the
+    realignment in ``_static_positions`` would otherwise see the identity.
+    Only the pool instance is patched; scalar calls read each trajectory's
+    own static data and keep the true values.
+    """
+    real_static_data = pool.static_data
+
+    def static_data(features=None, fmt="pandas", use_arrow=True):
+        frame = real_static_data(features=features, fmt="polars", use_arrow=use_arrow)
+        if frame is None:
+            return None
+        frame = permute(frame)
+        return frame if fmt == "polars" else frame.to_pandas()
+
+    monkeypatch.setattr(pool, "static_data", static_data)
+
+
+def _reverse(frame: pl.DataFrame) -> pl.DataFrame:
+    return frame.reverse()
+
+
+def _rotate(frame: pl.DataFrame, k: int) -> pl.DataFrame:
+    return pl.concat([frame[k:], frame[:k]])
+
+
 # ---------------------------------------------------------------------------
 # Validation
 # ---------------------------------------------------------------------------
@@ -423,3 +452,213 @@ class TestMemmapChunked:
         dm = agg.compute_matrix(small_traj_pool, store_path=str(tmp_path))
         assert dm.is_memmap
         assert (tmp_path / "metadata.json").exists()
+
+
+class TestStaticMetricMatrix:
+    """Static metric is part of compute_matrix, consistent with scalar calls."""
+
+    @pytest.fixture
+    def static_pool(self, small_traj_pool):
+        """Six trajectories with a `score` static feature, one row each."""
+        sub = small_traj_pool.subset(small_traj_pool.unique_ids[:6])
+        ids = list(sub.unique_ids)
+        sub.add_static_features(
+            pl.DataFrame({"id": ids[::-1], "score": [float(i) for i in ids[::-1]]})
+        )
+        return sub
+
+    @pytest.fixture
+    def static_agg(self):
+        return AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"},
+            static_metric=lambda x, y: abs(float(x["score"]) - float(y["score"])),
+            static_metric_weight=1.0,
+        )
+
+    def test_matrix_equals_scalar_calls(self, static_pool, static_agg) -> None:
+        """compute_matrix[i, j] == metric(traj_i, traj_j) for every pair."""
+        dm = static_agg.compute_matrix(static_pool)
+        arr = dm.to_numpy()
+        ids = list(dm.ids)
+        expected = np.array(
+            [
+                [static_agg(static_pool[id_i], static_pool[id_j]) for id_j in ids]
+                for id_i in ids
+            ]
+        )
+        np.testing.assert_allclose(arr, expected, atol=1e-5, equal_nan=True)
+
+    def test_matrix_realigns_rotated_static_rows(
+        self, static_pool, static_agg, monkeypatch
+    ) -> None:
+        """Static rows served rotated out of ``unique_ids`` order are realigned:
+        compute_matrix[i, j] still equals the scalar call for every pair.
+
+        A rotation rather than a reversal: with ``score == id`` a reversal is
+        an isometry of ``|score_i - score_j|`` and would not be detected."""
+        _permute_static_rows(monkeypatch, static_pool, lambda f: _rotate(f, 2))
+        ids = list(static_pool.unique_ids)
+        served = static_pool.static_data(fmt="polars")[
+            static_pool.settings.id_column
+        ].to_list()
+        assert served != ids
+        arr = static_agg.compute_matrix(static_pool).to_numpy()
+        expected = np.array(
+            [
+                [static_agg(static_pool[id_i], static_pool[id_j]) for id_j in ids]
+                for id_i in ids
+            ]
+        )
+        np.testing.assert_allclose(arr, expected, atol=1e-5, equal_nan=True)
+
+    def test_static_contributes_to_matrix(self, static_pool, static_agg) -> None:
+        """Adding the static metric changes the matrix compared to no static."""
+        plain = AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"}
+        )
+        with_static = static_agg.compute_matrix(static_pool).to_numpy()
+        without = plain.compute_matrix(static_pool).to_numpy()
+        assert not np.allclose(with_static, without, equal_nan=True)
+
+    def test_store_path_matches_in_memory(self, static_pool, static_agg, tmp_path) -> None:
+        """Stored matrix equals the in-memory one when static metric is used."""
+        dm_mem = static_agg.compute_matrix(static_pool)
+        dm_disk = static_agg.compute_matrix(static_pool, store_path=str(tmp_path))
+        assert dm_disk.is_memmap
+        np.testing.assert_allclose(
+            dm_mem.to_numpy(), dm_disk.to_numpy(), atol=1e-5, equal_nan=True
+        )
+
+    def test_partial_static_matches_scalar(self, small_traj_pool) -> None:
+        """IDs without a static value get the same static distance in the matrix
+        as in a scalar call."""
+        sub = small_traj_pool.subset(small_traj_pool.unique_ids[:6])
+        ids = list(sub.unique_ids)
+        sub.add_static_features(
+            pl.DataFrame({"id": ids[:4], "score": [float(i) for i in ids[:4]]})
+        )
+
+        def cmp(x, y) -> float:
+            if x["score"] is None or y["score"] is None:
+                return 0.5
+            return abs(float(x["score"]) - float(y["score"]))
+
+        agg = AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"},
+            static_metric=cmp,
+        )
+        arr = agg.compute_matrix(sub).to_numpy()
+        expected = np.array(
+            [[agg(sub[id_i], sub[id_j]) for id_j in ids] for id_i in ids]
+        )
+        np.testing.assert_allclose(arr, expected, atol=1e-5, equal_nan=True)
+
+
+class TestStaticMetricCrossMatrix:
+    """Static metric is part of compute_cross_matrix, consistent with scalar calls."""
+
+    @pytest.fixture
+    def static_agg(self):
+        return AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"},
+            static_metric=lambda x, y: abs(float(x["score"]) - float(y["score"])),
+            static_metric_weight=1.0,
+        )
+
+    @pytest.fixture
+    def pool_rows(self, small_traj_pool):
+        """Five trajectories with a `score` static feature, one row each."""
+        sub = small_traj_pool.subset(small_traj_pool.unique_ids[:5])
+        ids = list(sub.unique_ids)
+        sub.add_static_features(
+            pl.DataFrame({"id": ids[::-1], "score": [float(i) for i in ids[::-1]]})
+        )
+        return sub
+
+    @pytest.fixture
+    def pool_cols(self, small_traj_pool):
+        """Five trajectories, overlapping partly with rows, one static row each."""
+        sub = small_traj_pool.subset(small_traj_pool.unique_ids[2:7])
+        ids = list(sub.unique_ids)
+        sub.add_static_features(
+            pl.DataFrame({"id": ids, "score": [float(i) for i in ids]})
+        )
+        return sub
+
+    def test_cross_matrix_equals_scalar_calls(
+        self, pool_rows, pool_cols, static_agg
+    ) -> None:
+        """cross[i, j] == metric(pool_rows[id_i], pool_cols[id_j]) for every cell."""
+        cross = np.asarray(static_agg.compute_cross_matrix(pool_rows, pool_cols))
+        ids_r = list(pool_rows.unique_ids)
+        ids_c = list(pool_cols.unique_ids)
+        expected = np.array(
+            [
+                [static_agg(pool_rows[id_i], pool_cols[id_j]) for id_j in ids_c]
+                for id_i in ids_r
+            ]
+        )
+        assert cross.shape == (len(ids_r), len(ids_c))
+        np.testing.assert_allclose(cross, expected, atol=1e-5, equal_nan=True)
+
+    def test_cross_matrix_realigns_shuffled_static_rows(
+        self, pool_rows, pool_cols, static_agg, monkeypatch
+    ) -> None:
+        """Static rows of both pools served out of ``unique_ids`` order (rows
+        reversed, columns rotated) are realigned: every cross cell equals the
+        scalar call."""
+        _permute_static_rows(monkeypatch, pool_rows, _reverse)
+        _permute_static_rows(monkeypatch, pool_cols, lambda f: _rotate(f, 2))
+        ids_r = list(pool_rows.unique_ids)
+        ids_c = list(pool_cols.unique_ids)
+        served_r = pool_rows.static_data(fmt="polars")[
+            pool_rows.settings.id_column
+        ].to_list()
+        served_c = pool_cols.static_data(fmt="polars")[
+            pool_cols.settings.id_column
+        ].to_list()
+        assert served_r != ids_r
+        assert served_c != ids_c
+        cross = np.asarray(static_agg.compute_cross_matrix(pool_rows, pool_cols))
+        expected = np.array(
+            [
+                [static_agg(pool_rows[id_i], pool_cols[id_j]) for id_j in ids_c]
+                for id_i in ids_r
+            ]
+        )
+        np.testing.assert_allclose(cross, expected, atol=1e-5, equal_nan=True)
+
+    def test_cross_on_same_pool_equals_matrix(self, pool_rows, static_agg) -> None:
+        """compute_cross_matrix(pool, pool) == compute_matrix(pool)."""
+        cross = np.asarray(static_agg.compute_cross_matrix(pool_rows, pool_rows))
+        matrix = static_agg.compute_matrix(pool_rows).to_numpy()
+        np.testing.assert_allclose(cross, matrix, atol=1e-5, equal_nan=True)
+
+    def test_cross_partial_static_matches_scalar(self, small_traj_pool) -> None:
+        """IDs without a static value get the same static distance in the cross
+        matrix as in a scalar call."""
+        rows = small_traj_pool.subset(small_traj_pool.unique_ids[:5])
+        ids_r = list(rows.unique_ids)
+        rows.add_static_features(
+            pl.DataFrame({"id": ids_r[:3], "score": [float(i) for i in ids_r[:3]]})
+        )
+        cols = small_traj_pool.subset(small_traj_pool.unique_ids[3:8])
+        ids_c = list(cols.unique_ids)
+        cols.add_static_features(
+            pl.DataFrame({"id": ids_c[2:], "score": [float(i) for i in ids_c[2:]]})
+        )
+
+        def cmp(x, y) -> float:
+            if x["score"] is None or y["score"] is None:
+                return 0.5
+            return abs(float(x["score"]) - float(y["score"]))
+
+        agg = AggregationTrajectoryMetric(
+            sequence_metrics={"events": "linearpairwise"},
+            static_metric=cmp,
+        )
+        cross = np.asarray(agg.compute_cross_matrix(rows, cols))
+        expected = np.array(
+            [[agg(rows[id_i], cols[id_j]) for id_j in ids_c] for id_i in ids_r]
+        )
+        np.testing.assert_allclose(cross, expected, atol=1e-5, equal_nan=True)
