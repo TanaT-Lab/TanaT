@@ -352,15 +352,63 @@ class AggregationTrajectoryMetric(TrajectoryMetric, register_name="aggregation")
 
         # step 2 -- compute distances with the static metric
         if self._static_metric is not None:
-            expanded_list.append(
-                self._static_metric.compute_matrix(pool_rows, pool_cols)
-            )
+            expanded_list.append(self._compute_static_matrix(pool_rows, pool_cols))
             weight_list.append(self._static_metric_weight)
 
         # step 3 -- aggregate the distances
         stack = np.stack(expanded_list)  # (K_aliases, N, K)
         w = np.array(weight_list, dtype=np.float64)
         return self._aggregate_matrices(stack, w).astype(np.float32)
+
+    def _compute_static_matrix(
+        self,
+        pool_rows: TrajectoryPool,
+        pool_cols: TrajectoryPool,
+    ) -> np.ndarray:
+        """Static metric distances as an ``(N, M)`` float32 matrix.
+
+        :meth:`StaticMetric.compute_cross_matrix` orders its rows and columns
+        by the rows of the static data, which may differ from the order of
+        ``unique_ids`` and may lack some IDs. This helper realigns the result
+        so that rows follow ``pool_rows.unique_ids`` and columns follow
+        ``pool_cols.unique_ids``. An ID without a static row keeps ``nan``.
+
+        Args:
+            pool_rows: Trajectory pool for rows (N trajectories).
+            pool_cols: Trajectory pool for columns (M trajectories).
+
+        Returns:
+            float32 numpy array of shape ``(N, M)``.
+        """
+        cross = self._static_metric.compute_cross_matrix(pool_rows, pool_cols)
+
+        out = np.full(
+            (len(pool_rows.unique_ids), len(pool_cols.unique_ids)),
+            np.nan,
+            dtype=np.float32,
+        )
+        src_r, dst_r = self._static_positions(pool_rows)
+        src_c, dst_c = self._static_positions(pool_cols)
+        out[np.ix_(dst_r, dst_c)] = cross[np.ix_(src_r, src_c)]
+        return out
+
+    @staticmethod
+    def _static_positions(pool: TrajectoryPool) -> tuple[np.ndarray, np.ndarray]:
+        """Map the static data rows of *pool* onto ``unique_ids`` positions.
+
+        Returns:
+            ``(src, dst)`` where ``src[k]`` is a row index of the static data
+            and ``dst[k]`` the position of the same ID in ``pool.unique_ids``.
+            Static rows whose ID is not in the pool are skipped.
+        """
+        position = {tid: i for i, tid in enumerate(pool.unique_ids)}
+        static_ids = pool.static_data(fmt="polars")[pool.settings.id_column].to_list()
+        pairs = [
+            (k, position[sid]) for k, sid in enumerate(static_ids) if sid in position
+        ]
+        src = np.array([k for k, _ in pairs], dtype=np.intp)
+        dst = np.array([i for _, i in pairs], dtype=np.intp)
+        return src, dst
 
     def _aggregate_matrices(self, stack: np.ndarray, weights: np.ndarray) -> np.ndarray:
         """Aggregate a ``(K, N, N)`` stack of per-alias matrices into ``(N, N)``.
@@ -384,7 +432,8 @@ class AggregationTrajectoryMetric(TrajectoryMetric, register_name="aggregation")
         **Step 1** - per-alias sub-matrices: for each alias, delegate to
         the configured :class:`~tanat.metric.sequence.base.SequenceMetric`
         (which may itself use Numba or memmap), then expand to the full
-        trajectory ID space.
+        trajectory ID space. If a static metric is defined, its matrix
+        (see :meth:`_compute_static_matrix`) is added as one more component.
 
         **Step 2** - weighted aggregation: stack the per-alias matrices
         and apply :meth:`_aggregate_matrices` (numpy, vectorised).
@@ -408,6 +457,11 @@ class AggregationTrajectoryMetric(TrajectoryMetric, register_name="aggregation")
 
         # Step 1: per-alias matrices (sub-metrics handle their own optimisations)
         expanded_list, weight_list = self._compute_per_alias_matrices(pool)
+
+        # Step 1b: static metric matrix, in the same (N, N) ID space
+        if self._static_metric is not None:
+            expanded_list.append(self._compute_static_matrix(pool, pool))
+            weight_list.append(self._static_metric_weight)
 
         stack = np.stack(expanded_list)  # (K, N, N)
         w = np.array(weight_list, dtype=np.float64)  # (K,)
