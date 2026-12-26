@@ -17,6 +17,7 @@ from ...base._describe import (
 from .settings import IntervalSequenceSettings
 
 if TYPE_CHECKING:
+    from ....metadata.sequence import TimeIndexInfo
     from ....store.sequence.store import SequenceStore
 
 
@@ -69,7 +70,9 @@ class IntervalSequence(Sequence, register_name="interval"):
         )
 
     @classmethod
-    def _exprs_for_describe(cls, settings: IntervalSequenceSettings) -> list[pl.Expr]:
+    def _exprs_for_describe(
+        cls, settings: IntervalSequenceSettings, time_index: TimeIndexInfo
+    ) -> list[pl.Expr]:
         """Polars expressions for interval-specific describe stats.
 
         Columns: ``length``, ``n_unique_entities``, ``temporal_span``,
@@ -79,5 +82,7 @@ class IntervalSequence(Sequence, register_name="interval"):
             pl.len().alias("length"),
             _n_unique_entities_expr(settings.entity_features),
             _temporal_span_expr(settings.get_time_columns()),
-            *_duration_stats_exprs(settings.start_column, settings.end_column),
+            *_duration_stats_exprs(
+                settings.start_column, settings.end_column, time_index
+            ),
         ]

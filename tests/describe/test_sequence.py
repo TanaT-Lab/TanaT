@@ -215,3 +215,20 @@ class TestSequenceDescribe:
         """describe() output for a single sequence is stable across runs."""
         result = sequence.describe()
         assert result.to_csv() == snapshot
+
+
+# ---------------------------------------------------------------------------
+# Date time index
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("pool_type", ["event", "interval", "state"])
+def test_date_index_std_is_duration(sequence_pools_date: dict, pool_type: str):
+    """A pl.Date time index gives Duration std columns (gap_std / duration_std)."""
+    pool = sequence_pools_date[pool_type]
+    std_col = "gap_std" if pool_type == "event" else "duration_std"
+
+    result = pool.describe(fmt="polars")
+
+    assert result.schema[std_col] == pl.Duration("us")
+    assert result[std_col].null_count() == 0

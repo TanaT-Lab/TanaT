@@ -1063,16 +1063,13 @@ class SequencePool(
     # Describe
     # ------------------------------------------------------------------
 
-    def _describe_exprs(self) -> list[pl.Expr]:
-        """Type-appropriate describe expressions for this pool."""
-        return self._target_seq_cls._exprs_for_describe(self.settings)
-
     @Cachable.cached_method()
     def _describe_result(self) -> pl.DataFrame:
         """Compute the per-ID describe result as a Polars DataFrame (cached)."""
-        result: pl.DataFrame = self.apply(
-            self._describe_exprs(), by_id=True, fmt="polars"
+        exprs = self._target_seq_cls._exprs_for_describe(
+            self.settings, self.metadata.time_index
         )
+        result: pl.DataFrame = self.apply(exprs, by_id=True, fmt="polars")
 
         # IDs that appear in the pool index but have no data rows are absent
         # from the group_by result.  Re-attach them with nulls so the output

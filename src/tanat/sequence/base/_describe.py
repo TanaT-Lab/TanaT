@@ -6,7 +6,22 @@ All functions return ``pl.Expr`` objects.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import polars as pl
+
+from ...core.stats import std
+
+if TYPE_CHECKING:
+    from ...metadata.sequence import TimeIndexInfo
+
+
+def _std_dtype(time_index: TimeIndexInfo) -> pl.DataType:
+    """Dtype of a time difference: ``Duration`` on datetime indexes, else numeric."""
+    if time_index.is_datetime:
+        return pl.Duration(time_index.unit or "us")
+    return pl.Float64()
+
 
 # ---------------------------------------------------------------------------
 # Shared metrics (all sequence types)
@@ -42,7 +57,9 @@ def _temporal_span_expr(time_cols: list[str]) -> pl.Expr:
 # ---------------------------------------------------------------------------
 
 
-def _duration_stats_exprs(start_col: str, end_col: str) -> list[pl.Expr]:
+def _duration_stats_exprs(
+    start_col: str, end_col: str, time_index: TimeIndexInfo
+) -> list[pl.Expr]:
     """Mean, median, and std of individual entity durations (``end - start``).
 
     Null values are skipped natively by Polars aggregations.
@@ -51,7 +68,7 @@ def _duration_stats_exprs(start_col: str, end_col: str) -> list[pl.Expr]:
     return [
         dur.mean().alias("mean_duration"),
         dur.median().alias("median_duration"),
-        dur.std().alias("duration_std"),
+        std(dur, _std_dtype(time_index)).alias("duration_std"),
     ]
 
 
@@ -65,9 +82,10 @@ def _median_gap_expr(time_col: str) -> pl.Expr:
     return pl.col(time_col).diff().median().alias("median_gap")
 
 
-def _gap_std_expr(time_col: str) -> pl.Expr:
+def _gap_std_expr(time_col: str, time_index: TimeIndexInfo) -> pl.Expr:
     """Standard deviation of inter-event gaps (``diff().std()`` on the time column)."""
-    return pl.col(time_col).diff().std().alias("gap_std")
+    gap = pl.col(time_col).diff()
+    return std(gap, _std_dtype(time_index)).alias("gap_std")
 
 
 # ---------------------------------------------------------------------------

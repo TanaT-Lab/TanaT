@@ -28,6 +28,7 @@ from ...core.validation import ensure_criterion
 from ...zeroing import T0Setter, _T0, _T0_NEAREST_RANK, T0Value
 
 if TYPE_CHECKING:
+    from ...metadata.sequence import TimeIndexInfo
     from ...store.sequence.store import SequenceStore
     from .pool import SequencePool
     from ...criterion.base import Criterion
@@ -581,19 +582,18 @@ class Sequence(
 
     @classmethod
     @abstractmethod
-    def _exprs_for_describe(cls, settings) -> list[pl.Expr]:
+    def _exprs_for_describe(
+        cls, settings, time_index: TimeIndexInfo
+    ) -> list[pl.Expr]:
         """
         Return the type-specific Polars expressions for :meth:`describe`.
         """
 
-    def _describe_exprs(self) -> list[pl.Expr]:
-        """Type-appropriate describe expressions for this sequence."""
-        return type(self)._exprs_for_describe(self.settings)
-
     @Cachable.cached_method()
     def _describe_result(self) -> pl.DataFrame:
         """Compute the describe result as a Polars DataFrame (cached)."""
-        return self.apply(self._describe_exprs(), fmt="polars")
+        exprs = type(self)._exprs_for_describe(self.settings, self.metadata.time_index)
+        return self.apply(exprs, fmt="polars")
 
     def describe(
         self,

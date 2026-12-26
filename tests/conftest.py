@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import polars as pl
 import pytest
 
 from tanat import set_workspace, get_workspace
@@ -461,6 +462,45 @@ def sequence_pools_ts(
         "event": event_pool_ts,
         "state": state_pool_ts,
     }
+
+
+@pytest.fixture(scope="session")
+def sequence_pools_date(data_dir: Path) -> dict:
+    """Dict of the three sequence pools on a pl.Date time index.
+
+    Built from the datetime/ main data with start and end cast to pl.Date
+    (two features, no static sources). Session-scoped: do not mutate.
+    """
+    df = pl.read_parquet(data_dir / "datetime" / "sequence_main.parquet").select(
+        "id",
+        pl.col("start").cast(pl.Date),
+        pl.col("end").cast(pl.Date),
+        "value",
+        "status",
+    )
+    features = ["value", "status"]
+    interval = IntervalSequencePool(
+        store=IntervalSequencePool.builder()
+        .add_dataframe(
+            df,
+            id_column="id",
+            features=features,
+            start_column="start",
+            end_column="end",
+        )
+        .build("interval_pool_date")
+    )
+    event = EventSequencePool(
+        store=EventSequencePool.builder()
+        .add_dataframe(df, id_column="id", features=features, time_column="start")
+        .build("event_pool_date")
+    )
+    state = StateSequencePool(
+        store=StateSequencePool.builder()
+        .add_dataframe(df, id_column="id", features=features, start_column="start")
+        .build("state_pool_date")
+    )
+    return {"interval": interval, "event": event, "state": state}
 
 
 @pytest.fixture(scope="session")
