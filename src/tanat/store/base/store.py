@@ -12,6 +12,7 @@ from pathlib import Path
 
 import polars as pl
 
+from .ephemeral import lookup_ephemeral_store
 from .virtual import VirtualStore
 from .static import StaticStoreMixin
 
@@ -42,6 +43,8 @@ class BaseStore(ABC, StaticStoreMixin):
         self._check_structure()
         self._virtual = VirtualStore(self._root_path)
         self._metadata_cache = None
+        # Keeps an ephemeral store directory alive while this store is used.
+        self._ephemeral = lookup_ephemeral_store(self._root_path)
 
     @property
     def root_path(self) -> Path:

@@ -290,7 +290,7 @@ class TestValidationErrors:
             {
                 "id": [1, 1, 2, 2],
                 "start": [0.0, 1.0, 0.0, 1.0],
-                "end": [1.0, 2.0, 1.0, 2.0],   # present but NOT declared
+                "end": [1.0, 2.0, 1.0, 2.0],  # present but NOT declared
                 "value": ["a", "b", "x", "y"],
             }
         )
@@ -308,7 +308,7 @@ class TestValidationErrors:
             {
                 "id": [1, 1],
                 "t_start": [0.0, 1.0],
-                "end": [1.0, 2.0],   # shadows the default output name
+                "end": [1.0, 2.0],  # shadows the default output name
                 "value": ["a", "b"],
             }
         )
@@ -507,4 +507,61 @@ class TestEphemeralStores:
         del interval, event, tpool
         gc.collect()
 
+        assert _quick_dirs(fresh_workspace) == []
+
+    def test_pool_reopened_by_path_keeps_store_alive(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """A pool opened by path on a quick store keeps it until both are dropped."""
+        pool = build_events(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            time_column=_SEQ_TIME,
+        )
+        store = _pool_store(pool)
+        reopened = EventSequencePool(
+            store=store, id_column=_SEQ_ID, time_column=_SEQ_TIME
+        )
+        expected_ids = list(reopened.unique_ids)
+
+        del pool
+        gc.collect()
+
+        assert store.is_dir()
+        assert list(reopened.unique_ids) == expected_ids
+        assert reopened.temporal_data(fmt="polars") is not None
+
+        del reopened
+        gc.collect()
+        assert _quick_dirs(fresh_workspace) == []
+
+    def test_trajectory_copy_outlives_pools(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """A copy of a quick trajectory pool reads its data once the pools are dropped."""
+        interval = build_intervals(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            start_column=_SEQ_START,
+            end_column=_SEQ_END,
+        )
+        event = build_events(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            time_column=_SEQ_TIME,
+        )
+        tpool = build_trajectories(pools={"admissions": interval, "events": event})
+        view = tpool.copy()
+        expected_ids = list(view.unique_ids)
+
+        del interval, event, tpool
+        gc.collect()
+
+        assert list(view.unique_ids) == expected_ids
+        first = view[view.unique_ids[0]]
+        assert first["admissions"].temporal_data(fmt="polars") is not None
+        assert first["events"].temporal_data(fmt="polars") is not None
+
+        del view, first
+        gc.collect()
         assert _quick_dirs(fresh_workspace) == []

@@ -8,7 +8,8 @@ from __future__ import annotations
 import pandas as pd
 import polars as pl
 
-from ..core.workspace import new_ephemeral_store, remove_store_on_collect
+from ..core.context import get_workspace
+from ..store.base.ephemeral import new_ephemeral_store
 from ..store.base.utils import (
     get_column_names,
     infer_features,
@@ -90,15 +91,11 @@ def build_events(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
-    ephemeral = not store_name
-    store_path = builder.build(
-        new_ephemeral_store("event") if ephemeral else store_name, exist_ok=True
-    )
+    tmp = None if store_name else new_ephemeral_store("event", get_workspace().tmp_dir)
+    store_path = builder.build(tmp.name if tmp else store_name, exist_ok=True)
     pool = EventSequencePool(
         store=store_path, id_column=id_column, time_column=time_column
     )
-    if ephemeral:
-        remove_store_on_collect(pool, store_path)
     return pool
 
 
@@ -153,18 +150,16 @@ def build_intervals(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
-    ephemeral = not store_name
-    store_path = builder.build(
-        new_ephemeral_store("interval") if ephemeral else store_name, exist_ok=True
+    tmp = (
+        None if store_name else new_ephemeral_store("interval", get_workspace().tmp_dir)
     )
+    store_path = builder.build(tmp.name if tmp else store_name, exist_ok=True)
     pool = IntervalSequencePool(
         store=store_path,
         id_column=id_column,
         start_column=start_column,
         end_column=end_column,
     )
-    if ephemeral:
-        remove_store_on_collect(pool, store_path)
     return pool
 
 
@@ -238,16 +233,12 @@ def build_states(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
-    ephemeral = not store_name
-    store_path = builder.build(
-        new_ephemeral_store("state") if ephemeral else store_name, exist_ok=True
-    )
+    tmp = None if store_name else new_ephemeral_store("state", get_workspace().tmp_dir)
+    store_path = builder.build(tmp.name if tmp else store_name, exist_ok=True)
     pool = StateSequencePool(
         store=store_path,
         id_column=id_column,
         start_column=start_column,
         end_column=end_column or "end",
     )
-    if ephemeral:
-        remove_store_on_collect(pool, store_path)
     return pool

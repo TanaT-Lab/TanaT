@@ -47,30 +47,13 @@ class TestListStores:
         assert ws.list_stores() == []
 
 
-class TestEphemeralStorePath:
-    """new_ephemeral_store_path() hands out unique paths under ``<root>/tmp``."""
-
-    def test_path_is_under_tmp(self, ws: Workspace) -> None:
-        """The returned path is inside ``<root>/tmp`` and not at the root."""
-        path = ws.new_ephemeral_store_path("event")
-        assert path.parent == ws.tmp_dir
-        assert path.parent.parent == ws.root
-        assert path.name.startswith("_quick_event_")
-        assert ws.tmp_dir.is_dir()
-
-    def test_paths_are_unique(self, ws: Workspace) -> None:
-        """Successive calls never return the same path."""
-        paths = {ws.new_ephemeral_store_path("state") for _ in range(20)}
-        assert len(paths) == 20
-
-
 class TestClearTmp:
     """clear_tmp() removes ``<root>/tmp`` and per-store ``tmp`` directories."""
 
     def test_removes_root_tmp(self, ws: Workspace) -> None:
         """Leftover ephemeral stores under ``<root>/tmp`` are removed."""
-        leftover = ws.new_ephemeral_store_path("event")
-        leftover.mkdir()
+        leftover = ws.tmp_dir / "_quick_event_leftover"
+        leftover.mkdir(parents=True)
         (leftover / "data.bin").write_text("x")
 
         ws.clear_tmp()
