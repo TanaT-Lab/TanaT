@@ -565,3 +565,36 @@ class TestEphemeralStores:
         del view, first
         gc.collect()
         assert _quick_dirs(fresh_workspace) == []
+
+    def test_trajectory_reopened_by_path_outlives_originals(
+        self, fresh_workspace, temporal_data_pl
+    ) -> None:
+        """A quick trajectory pool reopened by path reads its data after the originals go."""
+        interval = build_intervals(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            start_column=_SEQ_START,
+            end_column=_SEQ_END,
+        )
+        event = build_events(
+            temporal_data=temporal_data_pl,
+            id_column=_SEQ_ID,
+            time_column=_SEQ_TIME,
+        )
+        tpool = build_trajectories(pools={"admissions": interval, "events": event})
+        reopened = TrajectoryPool(store=_pool_store(tpool))
+        # The reopened trajectory store opens its sub-stores lazily.
+        assert reopened._store._seq_stores is None  # pylint: disable=protected-access
+        expected_ids = list(reopened.unique_ids)
+
+        del interval, event, tpool
+        gc.collect()
+
+        assert list(reopened.unique_ids) == expected_ids
+        first = reopened[reopened.unique_ids[0]]
+        assert first["admissions"].temporal_data(fmt="polars") is not None
+        assert first["events"].temporal_data(fmt="polars") is not None
+
+        del reopened, first
+        gc.collect()
+        assert _quick_dirs(fresh_workspace) == []

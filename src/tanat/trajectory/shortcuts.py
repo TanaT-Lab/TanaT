@@ -85,9 +85,4 @@ def build_trajectories(
     store_path = builder.build(tmp.name if tmp else store_name, exist_ok=True)
     if id_column is None:
         id_column = "id"  # Fallback default
-    tpool = TrajectoryPool(store=store_path, id_column=id_column)
-    # The trajectory store opens its linked sub-stores lazily. Open them now,
-    # while the sub-pools are alive, so the trajectory store holds their
-    # ephemeral handles and they outlive the sub-pool variables.
-    _ = tpool._store.sequence_stores  # pylint: disable=protected-access
-    return tpool
+    return TrajectoryPool(store=store_path, id_column=id_column)
