@@ -442,7 +442,7 @@ class TrajectoryStoreBuilder(DisplayMixin):
         alias0, store0 = items[0]
         result = (
             store0.sequence_index.select(pl.col(SCH.SEQ_ID).alias(TSCH.TRAJ_ID))
-            .unique()
+            .unique(maintain_order=False)
             .collect()
             .with_columns(pl.lit(True).alias(alias0))
         )
@@ -450,7 +450,7 @@ class TrajectoryStoreBuilder(DisplayMixin):
         for alias, store in items[1:]:
             ids = (
                 store.sequence_index.select(pl.col(SCH.SEQ_ID).alias(TSCH.TRAJ_ID))
-                .unique()
+                .unique(maintain_order=False)
                 .collect()
                 .with_columns(pl.lit(True).alias(alias))
             )
@@ -462,7 +462,9 @@ class TrajectoryStoreBuilder(DisplayMixin):
 
         # Extend with IDs present only in static (full outer join, fill False)
         if static_lf is not None:
-            static_ids = static_lf.select(TSCH.TRAJ_ID).unique().collect()
+            static_ids = (
+                static_lf.select(TSCH.TRAJ_ID).unique(maintain_order=False).collect()
+            )
             result = result.join(static_ids, on=TSCH.TRAJ_ID, how="full", coalesce=True)
             for col in result.columns:
                 if col != TSCH.TRAJ_ID:

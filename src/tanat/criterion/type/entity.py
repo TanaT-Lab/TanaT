@@ -77,7 +77,12 @@ class EntityCriterion(Criterion, register_name="entity"):
         lf = pool._frames.temporal(  # pylint: disable=protected-access
             features=s.entity_features
         )
-        result = lf.filter(self._settings.query).select(id_col).unique().collect()
+        result = (
+            lf.filter(self._settings.query)
+            .select(id_col)
+            .unique(maintain_order=False)
+            .collect()
+        )
         return set(result[id_col].to_list())
 
     def _entity_filter_expr_impl(self, target: Sequence | SequencePool) -> pl.Expr:

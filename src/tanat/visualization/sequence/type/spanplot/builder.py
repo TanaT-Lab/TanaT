@@ -257,13 +257,13 @@ class SpanplotVizBuilder(BaseSequenceVizBuilder, register_name="spanplot"):
 
         # Always assign colors (defaults to tab10 when no spec is provided)
         if group_by == "id":
-            id_keys = df["__ID__"].cast(pl.Utf8).unique().to_list()
+            id_keys = df["__ID__"].cast(pl.Utf8).unique(maintain_order=False).to_list()
             color_map = self._build_color_map(id_keys, self.settings.colors)
             df = df.with_columns(
                 pl.col("__ID__").cast(pl.Utf8).replace(color_map).alias("__COLOR__")
             )
         else:  # "category": color by label
-            label_keys = df["__LABEL__"].unique().to_list()
+            label_keys = df["__LABEL__"].unique(maintain_order=False).to_list()
             color_map = self._build_color_map(label_keys, self.settings.colors)
             df = df.with_columns(
                 pl.col("__LABEL__").replace(color_map).alias("__COLOR__")

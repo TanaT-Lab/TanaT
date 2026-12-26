@@ -233,7 +233,8 @@ class TimelineVizBuilder(BaseSequenceVizBuilder, register_name="timeline"):
 
         # Always assign colors (defaults to tab10 when no spec is provided)
         color_map = self._build_color_map(
-            df["__LABEL__"].unique().to_list(), self.settings.colors
+            df["__LABEL__"].unique(maintain_order=False).to_list(),
+            self.settings.colors,
         )
         df = df.with_columns(pl.col("__LABEL__").replace(color_map).alias("__COLOR__"))
 
@@ -266,7 +267,7 @@ class TimelineVizBuilder(BaseSequenceVizBuilder, register_name="timeline"):
     def _render_intervals(self, ax: Any, data: pl.DataFrame) -> None:
         """Draw horizontal bars (``ax.barh``) for interval/state pools."""
         marker = self.settings.marker
-        labels = data["__LABEL__"].unique().to_list()
+        labels = sorted(data["__LABEL__"].unique().to_list())
 
         for label in labels:
             group = data.filter(pl.col("__LABEL__") == label)
@@ -291,7 +292,7 @@ class TimelineVizBuilder(BaseSequenceVizBuilder, register_name="timeline"):
     def _render_events(self, ax: Any, data: pl.DataFrame) -> None:
         """Draw scatter points for event pools."""
         marker = self.settings.marker
-        labels = data["__LABEL__"].unique().to_list()
+        labels = sorted(data["__LABEL__"].unique().to_list())
 
         for label in labels:
             group = data.filter(pl.col("__LABEL__") == label)

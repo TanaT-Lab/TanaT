@@ -227,7 +227,8 @@ class BarplotVizBuilder(BaseSequenceVizBuilder, register_name="barplot"):
 
         # Always assign colors (defaults to tab10 when no spec is provided)
         color_map = self._build_color_map(
-            df["__LABEL__"].unique().to_list(), self.settings.colors
+            df["__LABEL__"].unique(maintain_order=False).to_list(),
+            self.settings.colors,
         )
         df = df.with_columns(pl.col("__LABEL__").replace(color_map).alias("__COLOR__"))
 
