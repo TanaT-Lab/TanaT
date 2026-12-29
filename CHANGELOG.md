@@ -2,6 +2,11 @@
 
 This page contains the complete changelog for TanaT, documenting all notable changes, new features, bug fixes, and improvements across versions.
 
+## [v0.10.6] - Unreleased
+
+### Dependences
+- Require polars 2 (`polars>=2,<3`): polars 1 is no longer supported. Users who need polars 1 should stay on tanat 0.10.5 (#35)
+
 ## [v0.10.5] - December 2026
 **Hotfix: polars pinned <2**
 
