@@ -13,12 +13,12 @@ dependencies = [
     "matplotlib",
     "numba",
     "pandas",
-    "polars>=2,<3",
+    "polars>=2.1,<3",
     "pyarrow",
     "scikit-learn",
     "tanat-utils>=0.1,<0.2",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
