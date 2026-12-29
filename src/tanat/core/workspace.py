@@ -9,6 +9,10 @@ import shutil
 from . import registry as _registry
 from ..store.factory import StoreFactory
 
+# Name of the workspace subdirectory holding ephemeral (quick-build) stores.
+# It is not a store: ``list_stores()`` skips it.
+TMP_DIRNAME = "tmp"
+
 
 class Workspace:
     """Workspace class to manage directory for data storage."""
@@ -17,13 +21,20 @@ class Workspace:
         self.root = Path(root_path).expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
 
+    @property
+    def tmp_dir(self) -> Path:
+        """Directory holding ephemeral stores (``<root>/tmp``)."""
+        return self.root / TMP_DIRNAME
+
     def get_store_path(self, store_name: str) -> Path:
         """Returns the full path for a given store name."""
         return self.root / store_name
 
     def list_stores(self) -> list[str]:
-        """Lists all store names in the workspace."""
-        return [p.name for p in self.root.iterdir() if p.is_dir()]
+        """Lists all store names in the workspace (``tmp`` excluded)."""
+        return [
+            p.name for p in self.root.iterdir() if p.is_dir() and p.name != TMP_DIRNAME
+        ]
 
     def clear(self):
         """Clears the workspace by removing all files and directories."""
@@ -40,6 +51,8 @@ class Workspace:
         Use this to reclaim disk space after crashes or interrupted
         sessions that left orphan virtual contexts behind.
 
+        Also removes ``<root>/tmp/`` (ephemeral stores left behind by a crash).
+
         .. warning::
             Only call when **no** Pool is actively using virtual features.
         """
@@ -47,6 +60,8 @@ class Workspace:
             tmp_dir = self.get_store_path(store_name) / "tmp"
             if tmp_dir.exists():
                 shutil.rmtree(tmp_dir)
+        if self.tmp_dir.exists():
+            shutil.rmtree(self.tmp_dir)
 
     def __getitem__(self, store_name: str):
         """Allows access to stores via workspace[store_name]."""

@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 import polars as pl
 
+from ..base.ephemeral import lookup_ephemeral_dir
 from ..base.store import BaseStore
 from ...cast import apply_cast_exprs
 from ..sequence.store import SequenceStore
@@ -62,6 +63,13 @@ class TrajectoryStore(BaseStore):
         # Caches
         self._store_links: dict[str, str] | None = None
         self._seq_stores: dict[str, SequenceStore] | None = None
+        # Handles of ephemeral linked sub-stores, kept so that their directories
+        # outlive the sub-pools. The sub-stores themselves stay lazy.
+        self._sub_handles = []
+        for rel_path in self.store_links.values():
+            handle = lookup_ephemeral_dir((self._root_path / rel_path).resolve())
+            if handle is not None:
+                self._sub_handles.append(handle)
 
     def _required_files(self) -> list[str]:
         """List of file names that must exist in the root directory."""

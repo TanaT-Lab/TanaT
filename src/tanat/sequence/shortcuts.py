@@ -5,11 +5,10 @@ Quick-build helpers for sequence pools.
 
 from __future__ import annotations
 
-from uuid import uuid4
-
 import pandas as pd
 import polars as pl
 
+from ..core.path import store_location
 from ..store.base.utils import (
     get_column_names,
     infer_features,
@@ -64,8 +63,9 @@ def build_events(
         time_column: Name of the timestamp column.
         static_data: Optional DataFrame or LazyFrame with per-id static
             features.  Must contain a column named ``id_column`` for joining.
-        store_name: Name for the on-disk store.  When ``None`` a unique name
-            is generated automatically (``_quick_event_<hex8>``).
+        store_name: Name for the on-disk store.  When ``None`` an ephemeral
+            store is created under ``<workspace>/tmp/`` and deleted when the
+            returned pool is garbage-collected.
 
     Returns:
         A ready-to-use :class:`EventSequencePool`.
@@ -90,12 +90,12 @@ def build_events(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
-    store_path = builder.build(
-        store_name or f"_quick_event_{uuid4().hex[:8]}", exist_ok=True
-    )
-    return EventSequencePool(
-        store=store_path, id_column=id_column, time_column=time_column
-    )
+    with store_location(store_name, "event") as location:
+        return EventSequencePool(
+            store=builder.build(location, exist_ok=True),
+            id_column=id_column,
+            time_column=time_column,
+        )
 
 
 def build_intervals(
@@ -120,8 +120,9 @@ def build_intervals(
         end_column: Name of the interval end column.
         static_data: Optional DataFrame or LazyFrame with per-id static
             features.
-        store_name: Name for the on-disk store.  When ``None`` a unique name
-            is generated automatically (``_quick_interval_<hex8>``).
+        store_name: Name for the on-disk store.  When ``None`` an ephemeral
+            store is created under ``<workspace>/tmp/`` and deleted when the
+            returned pool is garbage-collected.
 
     Returns:
         A ready-to-use :class:`IntervalSequencePool`.
@@ -148,15 +149,13 @@ def build_intervals(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
-    store_path = builder.build(
-        store_name or f"_quick_interval_{uuid4().hex[:8]}", exist_ok=True
-    )
-    return IntervalSequencePool(
-        store=store_path,
-        id_column=id_column,
-        start_column=start_column,
-        end_column=end_column,
-    )
+    with store_location(store_name, "interval") as location:
+        return IntervalSequencePool(
+            store=builder.build(location, exist_ok=True),
+            id_column=id_column,
+            start_column=start_column,
+            end_column=end_column,
+        )
 
 
 def build_states(
@@ -185,8 +184,9 @@ def build_states(
             derives end values automatically.
         static_data: Optional DataFrame or LazyFrame with per-id static
             features.
-        store_name: Name for the on-disk store.  When ``None`` a unique name
-            is generated automatically (``_quick_state_<hex8>``).
+        store_name: Name for the on-disk store.  When ``None`` an ephemeral
+            store is created under ``<workspace>/tmp/`` and deleted when the
+            returned pool is garbage-collected.
 
     Returns:
         A ready-to-use :class:`StateSequencePool`.
@@ -228,12 +228,10 @@ def build_states(
     )
     if static_data is not None:
         builder = _add_static(builder, static_data, id_column)
-    store_path = builder.build(
-        store_name or f"_quick_state_{uuid4().hex[:8]}", exist_ok=True
-    )
-    return StateSequencePool(
-        store=store_path,
-        id_column=id_column,
-        start_column=start_column,
-        end_column=end_column or "end",
-    )
+    with store_location(store_name, "state") as location:
+        return StateSequencePool(
+            store=builder.build(location, exist_ok=True),
+            id_column=id_column,
+            start_column=start_column,
+            end_column=end_column or "end",
+        )

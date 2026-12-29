@@ -6,11 +6,11 @@ Quick-build helper for trajectory pools.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from uuid import uuid4
 
 import pandas as pd
 import polars as pl
 
+from ..core.path import store_location
 from ..store.base.utils import infer_features, validate_required_columns
 from .pool import TrajectoryPool
 
@@ -40,8 +40,9 @@ def build_trajectories(
             static features.  When provided, ``id_column`` must also be set.
         id_column: Name of the id column in ``static_data``.  Required when
             ``static_data`` is not ``None``.  Ignored otherwise.
-        store_name: Name for the on-disk store.  When ``None`` a unique name
-            is generated automatically (``_quick_trajectory_<hex8>``).
+        store_name: Name for the on-disk store.  When ``None`` an ephemeral
+            store is created under ``<workspace>/tmp/`` and deleted when the
+            returned pool is garbage-collected.
 
     Returns:
         A ready-to-use :class:`TrajectoryPool`.
@@ -62,8 +63,6 @@ def build_trajectories(
             "``id_column`` must be provided when ``static_data`` is not None."
         )
 
-    store_name = store_name or f"_quick_trajectory_{uuid4().hex[:8]}"
-
     builder = TrajectoryPool.builder()
     for alias, pool in pools.items():
         builder = builder.add(alias, pool)
@@ -76,7 +75,10 @@ def build_trajectories(
             features=infer_features(static_data, exclude={id_column}),
         )
 
-    store_path = builder.build(store_name, exist_ok=True)
     if id_column is None:
         id_column = "id"  # Fallback default
-    return TrajectoryPool(store=store_path, id_column=id_column)
+    with store_location(store_name, "trajectory") as location:
+        return TrajectoryPool(
+            store=builder.build(location, exist_ok=True),
+            id_column=id_column,
+        )
