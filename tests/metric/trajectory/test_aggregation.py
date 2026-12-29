@@ -11,7 +11,7 @@ import polars as pl
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
-from tanat.metric.sequence import SequenceMetric, LinearPairwiseSequenceMetric
+from tanat.metric.sequence import SequenceMetric
 from tanat.metric.trajectory import (
     TrajectoryMetric,
     AggregationTrajectoryMetric,
@@ -183,9 +183,9 @@ class TestComputeMatrix:
                 if i == j:
                     continue
                 expected = agg(sub[id_i], sub[id_j])
-                assert arr[i, j] == pytest.approx(
-                    expected, abs=1e-5
-                ), f"Mismatch at ({i},{j}): matrix={arr[i,j]:.4f}, direct={expected:.4f}"
+                assert arr[i, j] == pytest.approx(expected, abs=1e-5), (
+                    f"Mismatch at ({i},{j}): matrix={arr[i, j]:.4f}, direct={expected:.4f}"
+                )
 
     def test_matrix_values_snapshot(
         self, small_traj_pool, sequence_metric, snapshot: SnapshotAssertion
@@ -219,15 +219,15 @@ class TestComputeMatrix:
         idx_11 = ids.index(11)
         idx_6 = ids.index(6)
 
-        assert np.isnan(
-            arr[idx_1, idx_11]
-        ), "Expected nan for ID 1 vs 11 (no common alias)"
-        assert np.isnan(
-            arr[idx_11, idx_1]
-        ), "Expected nan for ID 11 vs 1 (no common alias)"
-        assert not np.isnan(
-            arr[idx_1, idx_6]
-        ), "ID 1 and 6 share 'events': should be finite"
+        assert np.isnan(arr[idx_1, idx_11]), (
+            "Expected nan for ID 1 vs 11 (no common alias)"
+        )
+        assert np.isnan(arr[idx_11, idx_1]), (
+            "Expected nan for ID 11 vs 1 (no common alias)"
+        )
+        assert not np.isnan(arr[idx_1, idx_6]), (
+            "ID 1 and 6 share 'events': should be finite"
+        )
 
     def test_mixed_matrix_snapshot(
         self, mixed_traj_pool, sequence_metric, snapshot: SnapshotAssertion
@@ -520,7 +520,9 @@ class TestStaticMetricMatrix:
         without = plain.compute_matrix(static_pool).to_numpy()
         assert not np.allclose(with_static, without, equal_nan=True)
 
-    def test_store_path_matches_in_memory(self, static_pool, static_agg, tmp_path) -> None:
+    def test_store_path_matches_in_memory(
+        self, static_pool, static_agg, tmp_path
+    ) -> None:
         """Stored matrix equals the in-memory one when static metric is used."""
         dm_mem = static_agg.compute_matrix(static_pool)
         dm_disk = static_agg.compute_matrix(static_pool, store_path=str(tmp_path))

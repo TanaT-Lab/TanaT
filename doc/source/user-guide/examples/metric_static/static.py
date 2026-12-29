@@ -14,7 +14,6 @@ We show that
 # -----
 
 import polars as pl
-import matplotlib.pyplot as plt
 
 from tanat import build_events, build_trajectories
 from tanat.dataset import simulate_trajectories, simulate_static

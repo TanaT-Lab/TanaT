@@ -117,8 +117,7 @@ class Criterion(SettingsMixin, Registrable, ABC):
             if isinstance(obj, Sequence):
                 return CriterionLevel.SEQUENCE
             raise TypeError(
-                f"match() expects a Sequence or Trajectory, "
-                f"got {type(obj).__name__}."
+                f"match() expects a Sequence or Trajectory, got {type(obj).__name__}."
             )
         # caller == "entities"
         if not isinstance(obj, (Sequence, SequencePool)):
@@ -233,8 +232,7 @@ class Criterion(SettingsMixin, Registrable, ABC):
 
         # 4. Copy target if needed
         if not inplace or (
-            isinstance(target, Sequence)
-            and target._parent_pool is not None  # pylint: disable=protected-access
+            isinstance(target, Sequence) and target._parent_pool is not None  # pylint: disable=protected-access
         ):
             if inplace:
                 warnings.warn(

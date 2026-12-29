@@ -65,7 +65,7 @@ X_raw = X_raw.squeeze() / 1000
 #
 
 # %%
-from aeon.transformations.collection.dictionary_based import SAX
+from aeon.transformations.collection.dictionary_based import SAX  # noqa: E402
 
 n_segments = 10
 voc_size = 15

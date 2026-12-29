@@ -95,7 +95,7 @@ for i in range(5):
     d = metric(e1, e2)
     d_n = metric_norm(e1, e2)
 
-    print(f"Pair {i+1}: {e1['score']!r:5} vs {e2['score']!r:5} → {d_n:.1f} / {d:.1f}")
+    print(f"Pair {i + 1}: {e1['score']!r:5} vs {e2['score']!r:5} → {d_n:.1f} / {d:.1f}")
 
 
 # %%

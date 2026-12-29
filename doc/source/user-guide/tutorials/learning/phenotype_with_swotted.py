@@ -301,7 +301,7 @@ for r in range(R):
 # get the
 # dominant temporal pattern index for each patient × time bin, then keep the
 # most frequent dominant temporal pattern across time bins (majority vote).
-from scipy.stats import mode
+from scipy.stats import mode  # noqa: E402
 
 dominant_per_patient = mode(pathways.argmax(axis=1), axis=1).mode  # shape: (N,)
 

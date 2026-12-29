@@ -123,8 +123,7 @@ class Clusterer(SettingsMixin, Registrable, DisplayMixin, ABC):
         """Raise :class:`TypeError` if *pool* is not a recognised pool type."""
         if not isinstance(pool, (SequencePool, TrajectoryPool)):
             raise TypeError(
-                f"Expected SequencePool or TrajectoryPool, "
-                f"got {type(pool).__name__}."
+                f"Expected SequencePool or TrajectoryPool, got {type(pool).__name__}."
             )
 
     def _build_clusters(self, labels: list, item_ids: list) -> list[Cluster]:

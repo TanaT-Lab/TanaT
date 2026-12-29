@@ -122,8 +122,7 @@ def test_no_raw_left_join_in_src() -> None:
             continue
         rel = path.relative_to(REPO_ROOT).as_posix()
         offenders += _find_raw_left_joins(path.read_text(), rel)
-    assert (
-        not offenders
-    ), "raw left join(s), use tanat.core.join.left_join instead: " + ", ".join(
-        offenders
+    assert not offenders, (
+        "raw left join(s), use tanat.core.join.left_join instead: "
+        + ", ".join(offenders)
     )

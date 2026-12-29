@@ -129,7 +129,7 @@ print(f"Retaining {TOP_K} codes out of {pool.temporal_data()['CODE'].nunique()}"
 print("Top codes:", top_codes[:10], "...")
 
 # %%
-from tanat.criterion import EntityCriterion
+from tanat.criterion import EntityCriterion  # noqa: E402
 
 pool.filter_entities(
     EntityCriterion(query=pl.col("CODE").is_in(top_codes)),

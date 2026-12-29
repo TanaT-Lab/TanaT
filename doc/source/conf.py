@@ -169,9 +169,7 @@ source_suffix = {
 }
 
 
-def skip(
-    _app, _what, name, _obj, would_skip, _options
-):  # pylint: disable=too-many-arguments
+def skip(_app, _what, name, _obj, would_skip, _options):  # pylint: disable=too-many-arguments
     """Customize autodoc member skipping."""
     if name == "__init__":
         return False

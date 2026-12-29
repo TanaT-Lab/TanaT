@@ -126,5 +126,5 @@ for i in range(5):
     d = metric(e1, e2)
 
     print(
-        f"Pair {i+1}: {e1['score']!r:5}/{e1['status']!r:5} vs {e2['score']!r:5}/{e2['status']!r:5} → {d:.1f}"
+        f"Pair {i + 1}: {e1['score']!r:5}/{e1['status']!r:5} vs {e2['score']!r:5}/{e2['status']!r:5} → {d:.1f}"
     )

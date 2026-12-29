@@ -24,7 +24,7 @@ SRC_DIR = SCRIPT_DIR.parent / "src"
 
 # Import version
 sys.path.insert(0, str(SRC_DIR))
-from tanat.version import VERSION
+from tanat.version import VERSION  # noqa: E402
 
 # Extract clean version (major.minor.patch only)
 VERSION_PARTS = VERSION.split(".")
@@ -646,14 +646,14 @@ def main():
     llms_full_path = output_dir / "llms-full.txt"
     llms_full_path.write_text(llms_full_txt, encoding="utf-8")
     print(
-        f"Generated: llms-full.txt ({total_files} files, ~{len(llms_full_txt)//4:,} tokens)"
+        f"Generated: llms-full.txt ({total_files} files, ~{len(llms_full_txt) // 4:,} tokens)"
     )
 
     # Generate llms.txt index (with section stats)
     llms_txt = generate_llms_txt(section_stats)
     llms_path = output_dir / "llms.txt"
     llms_path.write_text(llms_txt, encoding="utf-8")
-    print(f"Generated: llms.txt (index, ~{len(llms_txt)//4:,} tokens)")
+    print(f"Generated: llms.txt (index, ~{len(llms_txt) // 4:,} tokens)")
 
     # Summary
     print(f"\nTotal: {total_files} documentation files")

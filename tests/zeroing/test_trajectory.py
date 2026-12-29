@@ -489,9 +489,9 @@ class TestTrajectoryT0SubPoolPropagation:
         expected_t0 = traj.t0
         for alias in traj:
             seq = traj[alias]
-            assert (
-                seq.t0 == expected_t0
-            ), f"traj['{alias}'].t0 = {seq.t0!r} != traj.t0 = {expected_t0!r}"
+            assert seq.t0 == expected_t0, (
+                f"traj['{alias}'].t0 = {seq.t0!r} != traj.t0 = {expected_t0!r}"
+            )
 
 
 # ---------------------------------------------------------------------------

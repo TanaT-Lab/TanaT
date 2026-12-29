@@ -582,9 +582,7 @@ class Sequence(
 
     @classmethod
     @abstractmethod
-    def _exprs_for_describe(
-        cls, settings, time_index: TimeIndexInfo
-    ) -> list[pl.Expr]:
+    def _exprs_for_describe(cls, settings, time_index: TimeIndexInfo) -> list[pl.Expr]:
         """
         Return the type-specific Polars expressions for :meth:`describe`.
         """

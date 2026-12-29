@@ -34,10 +34,10 @@ from ..core.format import resolve_fmt, to_pandas
 from ..core.validation import ensure_criterion
 from ..sequence.base.pool import BinSize, SequencePool
 from ..sequence.base._utils import merge_optional_frames, resolve_ids_to_add
-from ..core import registry as _registry
 from ..store.base.utils import normalise_to_lazyframe
 from ..zeroing import T0Setter, T0Value, _T0, _T0_NEAREST_RANK
-from ..cast import TrajectoryCastRecipe, maybe_downgrade_enum_strict
+from ..cast import TrajectoryCastRecipe
+from ..cast.base import maybe_downgrade_enum_strict
 from .settings import TrajectorySettings
 from .trajectory import Trajectory
 from .view_mixin import TrajectoryViewMixin
@@ -318,8 +318,7 @@ class TrajectoryPool(TrajectoryViewMixin, CachableSettings):
             unknown = set(aliases) - visible
             if unknown:
                 raise KeyError(
-                    f"Unknown aliases: {sorted(unknown)}. "
-                    f"Available: {sorted(visible)}"
+                    f"Unknown aliases: {sorted(unknown)}. Available: {sorted(visible)}"
                 )
             effective_mask = set(aliases)
         else:
@@ -499,7 +498,7 @@ class TrajectoryPool(TrajectoryViewMixin, CachableSettings):
             preview = self.unique_ids[:5]
             suffix = "..." if len(self) > 5 else ""
             raise KeyError(
-                f"Trajectory '{traj_id}' not found. " f"Available: {preview}{suffix}"
+                f"Trajectory '{traj_id}' not found. Available: {preview}{suffix}"
             )
         return self._build_trajectory(traj_id)
 
@@ -1778,17 +1777,11 @@ class TrajectoryPool(TrajectoryViewMixin, CachableSettings):
         for alias, feats in features.items():
             pool = self.sequence_pools[alias]  # pylint: disable=protected-access
             feats_list = [feats] if isinstance(feats, str) else feats
-            time_cols = (
-                pool.settings.get_time_columns()
-            )  # pylint: disable=protected-access
+            time_cols = pool.settings.get_time_columns()  # pylint: disable=protected-access
             id_col_pool = pool.settings.id_column
-            valid = pool.settings.validate_features(
-                feats_list, is_static=False
-            )  # pylint: disable=protected-access
-            frame, feat_cols_alias = (
-                pool._build_entity_frame(  # pylint: disable=protected-access
-                    valid, time_cols, id_col_pool, ohe
-                )
+            valid = pool.settings.validate_features(feats_list, is_static=False)  # pylint: disable=protected-access
+            frame, feat_cols_alias = pool._build_entity_frame(  # pylint: disable=protected-access
+                valid, time_cols, id_col_pool, ohe
             )
             if alias_id_col is None:
                 alias_id_col = id_col_pool
@@ -1910,7 +1903,7 @@ class TrajectoryPool(TrajectoryViewMixin, CachableSettings):
         unknown = set(features.keys()) - visible
         if unknown:
             raise KeyError(
-                f"Unknown aliases: {sorted(unknown)}. " f"Available: {sorted(visible)}"
+                f"Unknown aliases: {sorted(unknown)}. Available: {sorted(visible)}"
             )
 
         # ------------------------------------------------------------------ #

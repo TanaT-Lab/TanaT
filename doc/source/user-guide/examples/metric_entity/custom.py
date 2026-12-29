@@ -145,7 +145,7 @@ for i in range(5):
 # :class:`~tanat.metric.sequence.LinearPairwiseSequenceMetric`.
 
 # %%
-from tanat.metric.sequence import LinearPairwiseSequenceMetric
+from tanat.metric.sequence import LinearPairwiseSequenceMetric  # noqa: E402
 
 lp = LinearPairwiseSequenceMetric(entity_metric=metric)
 print(lp)

@@ -121,8 +121,7 @@ def probe_cast_recipe(
         sample.with_columns(exprs).collect()
     except Exception as exc:
         raise TypeError(
-            f"Cast recipe validation failed on {n_rows}-row sample "
-            f"({cols_desc}): {exc}"
+            f"Cast recipe validation failed on {n_rows}-row sample ({cols_desc}): {exc}"
         ) from exc
 
 
