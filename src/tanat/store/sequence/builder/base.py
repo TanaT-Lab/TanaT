@@ -400,9 +400,11 @@ class SequenceStoreBuilder(ABC, Registrable, DisplayMixin):
         This frame drives both the sequence index and the static alignment,
         ensuring every source has exactly the same set of IDs in the same order.
         """
-        ids = entity_lf.select(SCH.SEQ_ID).unique()
+        ids = entity_lf.select(SCH.SEQ_ID).unique(maintain_order=False)
         if static_lf is not None:
-            ids = pl.concat([ids, static_lf.select(SCH.SEQ_ID).unique()]).unique()
+            ids = pl.concat(
+                [ids, static_lf.select(SCH.SEQ_ID).unique(maintain_order=False)]
+            ).unique(maintain_order=False)
         return ids.sort(SCH.SEQ_ID)
 
     def _build_sequence_index(

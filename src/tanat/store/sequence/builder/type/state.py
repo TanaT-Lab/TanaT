@@ -248,6 +248,7 @@ class StateSequenceStoreBuilder(SequenceStoreBuilder, register_name="state"):
             )
             .select(SCH.SEQ_ID)
             .unique()
+            .sort(SCH.SEQ_ID)
             .collect()
         )
         if len(violations) > 0:

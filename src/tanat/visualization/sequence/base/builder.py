@@ -385,7 +385,9 @@ class BaseSequenceVizBuilder(ABC, CachableSettings, Registrable):
 
         # 2 ─ Global colour map (ensures stability across panels)
         global_color_map = dict(
-            full_df.select(["__LABEL__", "__COLOR__"]).unique().rows()
+            full_df.select(["__LABEL__", "__COLOR__"])
+            .unique(maintain_order=False)
+            .rows()
         )
 
         # 3 ─ Sorted facet values

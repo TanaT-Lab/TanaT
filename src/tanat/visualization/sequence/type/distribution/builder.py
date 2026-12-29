@@ -264,7 +264,8 @@ class DistributionVizBuilder(BaseSequenceVizBuilder, register_name="distribution
 
         # Always assign colors (defaults to tab10 when no spec is provided)
         color_map = self._build_color_map(
-            df["__LABEL__"].unique().to_list(), self.settings.colors
+            df["__LABEL__"].unique(maintain_order=False).to_list(),
+            self.settings.colors,
         )
         df = df.with_columns(pl.col("__LABEL__").replace(color_map).alias("__COLOR__"))
 
@@ -287,7 +288,9 @@ class DistributionVizBuilder(BaseSequenceVizBuilder, register_name="distribution
         line_width = self.settings.marker.line_width
 
         labels, x_vals, matrix = self._pivot_data(data)
-        color_lookup = dict(data.select(["__LABEL__", "__COLOR__"]).unique().rows())
+        color_lookup = dict(
+            data.select(["__LABEL__", "__COLOR__"]).unique(maintain_order=False).rows()
+        )
         colors = [color_lookup.get(lbl) for lbl in labels]
 
         ax.stackplot(
@@ -304,7 +307,9 @@ class DistributionVizBuilder(BaseSequenceVizBuilder, register_name="distribution
         alpha = self.settings.marker.alpha
         line_width = self.settings.marker.line_width
 
-        color_lookup = dict(data.select(["__LABEL__", "__COLOR__"]).unique().rows())
+        color_lookup = dict(
+            data.select(["__LABEL__", "__COLOR__"]).unique(maintain_order=False).rows()
+        )
         labels, x_vals, matrix = self._pivot_data(data)
 
         for i, lbl in enumerate(labels):

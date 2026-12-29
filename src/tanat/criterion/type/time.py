@@ -214,7 +214,12 @@ class TimeCriterion(Criterion, register_name="time"):
 
         if not self._settings.all_entities:
             # At least one row matches → keep any ID that has a surviving row.
-            result = lf.filter(filter_expr).select(id_col).unique().collect()
+            result = (
+                lf.filter(filter_expr)
+                .select(id_col)
+                .unique(maintain_order=False)
+                .collect()
+            )
             return set(result[id_col].to_list())
 
         # All rows must match → keep IDs where every row passes.

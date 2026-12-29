@@ -63,8 +63,39 @@ class TestTimelineSmoke:
 
 
 # ---------------------------------------------------------------------------
-# Errors
+# Determinism
 # ---------------------------------------------------------------------------
+
+
+class TestTimelineDeterminism:
+    """Legend and draw order do not depend on polars' unique() order (#26)."""
+
+    @staticmethod
+    def _legend_labels(figure) -> list[str]:
+        """Labels of every legend entry, in the order they were drawn."""
+        labels: list[str] = []
+        for ax in figure.axes:
+            labels.extend(ax.get_legend_handles_labels()[1])
+        return labels
+
+    @pytest.mark.parametrize("pool_type", ["interval", "event", "state"])
+    def test_legend_order_is_stable_and_sorted(self, pools_dict, pool_type) -> None:
+        """Two builds on the same data give identical legends, sorted by label."""
+        base = pools_dict[pool_type].copy()
+        base.cast_features({"status": pl.Categorical})
+        legends = []
+        for _ in range(2):
+            pool = base.copy()
+            # fmt: off
+            result = (
+                SequenceVisualizer.timeline(time_mode="absolute", allow_large=True)
+                .draw(pool, entity_feature="status")
+            )
+            # fmt: on
+            legends.append(self._legend_labels(result.figure))
+            plt.close(result.figure)
+        assert legends[0] == legends[1]
+        assert legends[0] == sorted(legends[0])
 
 
 class TestTimelineErrors:
