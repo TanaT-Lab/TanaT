@@ -299,9 +299,7 @@ class TestSequencePoolFromParentAttrs:
         from_parent_pool = traj_pool.sequence_pools[alias]
 
         # Build a standalone pool of the same concrete type from the same store.
-        store_path = (
-            from_parent_pool._store.root_path
-        )  # pylint: disable=protected-access
+        store_path = from_parent_pool._store.root_path  # pylint: disable=protected-access
         pool_cls = type(from_parent_pool)
         standalone = pool_cls(store=store_path)
 
@@ -315,9 +313,7 @@ class TestSequencePoolFromParentAttrs:
 
         # Sanity: standalone has no pool ref, pool-built does.
         assert standalone._parent_pool is None  # pylint: disable=protected-access
-        assert (
-            from_parent_pool._parent_pool is not None
-        )  # pylint: disable=protected-access
+        assert from_parent_pool._parent_pool is not None  # pylint: disable=protected-access
 
 
 @pytest.mark.parametrize("pool_type", ["interval", "event", "state"])

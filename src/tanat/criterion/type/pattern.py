@@ -295,12 +295,14 @@ class PatternCriterion(Criterion, register_name="pattern"):
             .agg(pl.col(s.feature).alias("__vals__"))
             .filter(
                 pl.col("__vals__").map_elements(
-                    lambda vals: _has_match(
-                        vals.to_list(),
-                        self._segments,
-                        case_sensitive=s.case_sensitive,
-                    )
-                    == s.present,
+                    lambda vals: (
+                        _has_match(
+                            vals.to_list(),
+                            self._segments,
+                            case_sensitive=s.case_sensitive,
+                        )
+                        == s.present
+                    ),
                     return_dtype=pl.Boolean,
                 )
             )

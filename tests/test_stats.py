@@ -86,9 +86,5 @@ def test_numeric_std_is_expr_std() -> None:
 
 def test_numeric_integer_std_is_expr_std() -> None:
     lf = pl.LazyFrame({"g": [1, 1], "x": [0, 10]})
-    out = (
-        lf.group_by("g")
-        .agg(std(pl.col("x"), pl.Int64).alias("s"))
-        .collect()
-    )
+    out = lf.group_by("g").agg(std(pl.col("x"), pl.Int64).alias("s")).collect()
     assert out["s"][0] == pytest.approx(50**0.5)

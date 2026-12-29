@@ -95,9 +95,9 @@ class TestComputeMatrix:
         for i, id_i in enumerate(ids):
             for j, id_j in enumerate(ids):
                 expected = lp(sub[id_i], sub[id_j])
-                assert arr[i, j] == pytest.approx(
-                    expected, abs=1e-5
-                ), f"Mismatch at ({i},{j}): matrix={arr[i,j]:.4f}, direct={expected:.4f}"
+                assert arr[i, j] == pytest.approx(expected, abs=1e-5), (
+                    f"Mismatch at ({i},{j}): matrix={arr[i, j]:.4f}, direct={expected:.4f}"
+                )
 
     def test_matrix_values_snapshot(
         self, cat_pool, entity_metric, snapshot: SnapshotAssertion

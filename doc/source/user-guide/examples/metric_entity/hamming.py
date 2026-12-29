@@ -142,7 +142,9 @@ for i in range(5):
     d = hamming(e1, e2)
     dc = hamming_cost(e1, e2)
 
-    print(f"Pair {i+1}: {e1['status']!r:5} vs {e2['status']!r:5} → {d:.1f} / {dc:.1f}")
+    print(
+        f"Pair {i + 1}: {e1['status']!r:5} vs {e2['status']!r:5} → {d:.1f} / {dc:.1f}"
+    )
 
 
 # %%

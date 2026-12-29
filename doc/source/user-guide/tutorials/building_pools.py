@@ -201,7 +201,8 @@ admissions_path = (
     # Static demographics
     .add_parquet(
         str(parquet_static), is_static=True, id_column="id", features=["bmi", "site"]
-    ).build("admissions")
+    )
+    .build("admissions")
 )
 
 # %% [markdown]

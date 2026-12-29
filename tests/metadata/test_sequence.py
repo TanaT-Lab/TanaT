@@ -288,9 +288,7 @@ class TestStandaloneSequenceMetadata:
 
     def test_no_parent_pool(self, standalone_seqs, seq_case) -> None:
         """Standalone sequence has no parent pool; it infers its own metadata."""
-        assert (
-            standalone_seqs[seq_case]._parent_pool is None
-        )  # pylint: disable=protected-access
+        assert standalone_seqs[seq_case]._parent_pool is None  # pylint: disable=protected-access
 
     def test_metadata(self, standalone_seqs, seq_case, snapshot) -> None:
         """Full metadata snapshot: static stats are null (partial) or real (complete)."""

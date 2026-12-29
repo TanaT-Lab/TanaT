@@ -217,12 +217,17 @@ class TestOpenOrCreateMatrix:
         assert np.all(np.isnan(mm))
         assert json.loads((tmp_path / "metadata.json").read_text())["ids"] == new_ids
 
-    def test_ids_mismatch_then_resume_false_overwrites_on_resume_true(self, tmp_path) -> None:
+    def test_ids_mismatch_then_resume_false_overwrites_on_resume_true(
+        self, tmp_path
+    ) -> None:
         """After an explicit resume=False overwrite, the new ids resume normally."""
         self._store_matrix(StorageOptions(store_path=str(tmp_path)))
         new_ids = ["a", "b", "c"]
         open_or_create_matrix(
-            StorageOptions(store_path=str(tmp_path), resume=False), 3, new_ids, self._CONFIG
+            StorageOptions(store_path=str(tmp_path), resume=False),
+            3,
+            new_ids,
+            self._CONFIG,
         )
         _, is_resuming, _, _ = open_or_create_matrix(
             StorageOptions(store_path=str(tmp_path)), 3, new_ids, self._CONFIG
@@ -320,7 +325,9 @@ class TestSaveProgress:
 class TestStoreIdentityEndToEnd:
     """Reusing a store_path for a pool with different ids must not wipe the first matrix."""
 
-    def test_trajectory_metric_raises_on_subset(self, small_traj_pool, tmp_path) -> None:
+    def test_trajectory_metric_raises_on_subset(
+        self, small_traj_pool, tmp_path
+    ) -> None:
         """compute_matrix(pool) then compute_matrix(subset) with resume=True → ValueError."""
         metric = AggregationTrajectoryMetric(
             sequence_metrics={"events": "linearpairwise"}
