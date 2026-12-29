@@ -86,7 +86,6 @@ def compute_softdtw_pair(
     if n == 0 or m == 0:
         return nb_float32(np.nan)
 
-    INF = nb_float32(np.inf)
     # R is (n+2) × (m+2); indices shifted by 1 vs the DP positions.
     R = np.full((n + 2, m + 2), np.inf, dtype=np.float32)
     R[0, 0] = nb_float32(0.0)

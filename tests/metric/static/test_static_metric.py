@@ -5,7 +5,6 @@ Tests: StaticMetric
 
 from __future__ import annotations
 
-import numpy as np
 import polars as pl
 import pytest
 from syrupy.assertion import SnapshotAssertion
@@ -14,7 +13,6 @@ from syrupy.assertion import SnapshotAssertion
 from tanat.metric.static import StaticMetric
 from tanat.metric.entity import HammingEntityMetric
 from tanat.metric.sequence import EditSequenceMetric
-from tanat.metric.matrix import DistanceMatrix
 from tanat.metric.trajectory import AggregationTrajectoryMetric
 
 # ---------------------------------------------------------------------------
@@ -241,7 +239,7 @@ class TestStaticValidation:
         """Error in metrics."""
 
         with pytest.raises(TypeError, match="Expected a function"):
-            metric = AggregationTrajectoryMetric(static_metric=45)
+            AggregationTrajectoryMetric(static_metric=45)
 
     def test_static_other_metric_in_agg(self, traj_pool) -> None:
         """Error in metrics."""

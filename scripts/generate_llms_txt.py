@@ -24,7 +24,7 @@ SRC_DIR = SCRIPT_DIR.parent / "src"
 
 # Import version
 sys.path.insert(0, str(SRC_DIR))
-from tanat.version import VERSION
+from tanat.version import VERSION  # noqa: E402
 
 # Extract clean version (major.minor.patch only)
 VERSION_PARTS = VERSION.split(".")

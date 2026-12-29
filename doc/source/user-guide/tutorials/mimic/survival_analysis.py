@@ -126,7 +126,7 @@ clusterer.fit(cohort)
 # ``occurred`` automatically from ``dod.is_not_null()``.
 
 # %%
-import sqlite3
+import sqlite3  # noqa: E402
 
 con = sqlite3.connect(DB_PATH)
 dod_df = pd.read_sql('SELECT subject_id, dod FROM "hosp/patients"', con)

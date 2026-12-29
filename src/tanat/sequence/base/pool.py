@@ -35,7 +35,8 @@ from ...core.validation import ensure_criterion
 from ...core import registry as _registry
 from ...store.base.utils import normalise_to_lazyframe, check_no_reserved_names
 from ...store.sequence.builder.base import SequenceStoreBuilder
-from ...cast import SequenceCastRecipe, maybe_downgrade_enum_strict
+from ...cast import SequenceCastRecipe
+from ...cast.base import maybe_downgrade_enum_strict
 from .sequence import Sequence
 from ._utils import resolve_ids_to_add
 from .view_mixin import SequenceViewMixin

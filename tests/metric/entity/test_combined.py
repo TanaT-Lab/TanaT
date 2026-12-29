@@ -58,7 +58,7 @@ class TestCombineCompute:
     def test_weights_size_error(self) -> None:
         """Invalid weights size raises ValueError."""
         with pytest.raises(ValueError, match="Weights"):
-            h = CombinedEntityMetric(
+            CombinedEntityMetric(
                 metrics_config=[
                     L2EntityMetric(entity_feature="value").to_config(),
                     HammingEntityMetric(entity_feature="status").to_config(),
@@ -68,14 +68,14 @@ class TestCombineCompute:
 
     def test_unknown_agg_error(self) -> None:
         """Invalid agg function raises ValueError."""
-        h = CombinedEntityMetric(
+        CombinedEntityMetric(
             metrics_config=[
                 L2EntityMetric(entity_feature="value").to_config(),
                 HammingEntityMetric(entity_feature="status").to_config(),
             ],
             agg="sum",
         )
-        h = CombinedEntityMetric(
+        CombinedEntityMetric(
             metrics_config=[
                 L2EntityMetric(entity_feature="value").to_config(),
                 HammingEntityMetric(entity_feature="status").to_config(),
@@ -83,7 +83,7 @@ class TestCombineCompute:
             agg="mean",
         )
         with pytest.raises(ValueError, match="aggregation"):
-            h = CombinedEntityMetric(
+            CombinedEntityMetric(
                 metrics_config=[
                     L2EntityMetric(entity_feature="value").to_config(),
                     HammingEntityMetric(entity_feature="status").to_config(),
@@ -94,7 +94,7 @@ class TestCombineCompute:
     def test_wrong_setting_type_error(self) -> None:
         """Invalid metric settings raises ValueError."""
         with pytest.raises(ValueError, match="Invalid"):
-            h = CombinedEntityMetric(
+            CombinedEntityMetric(
                 metrics_config=[
                     L2EntityMetric(entity_feature="value"),
                     HammingEntityMetric(entity_feature="status"),
@@ -104,7 +104,7 @@ class TestCombineCompute:
     def test_wrong_setting_dict_error(self) -> None:
         """Invalid metric settings raises ValueError."""
         with pytest.raises(ValueError, match="Invalid"):
-            h = CombinedEntityMetric(
+            CombinedEntityMetric(
                 metrics_config=[
                     {"key": "value"},
                     HammingEntityMetric(entity_feature="status"),

@@ -34,10 +34,10 @@ from ..core.format import resolve_fmt, to_pandas
 from ..core.validation import ensure_criterion
 from ..sequence.base.pool import BinSize, SequencePool
 from ..sequence.base._utils import merge_optional_frames, resolve_ids_to_add
-from ..core import registry as _registry
 from ..store.base.utils import normalise_to_lazyframe
 from ..zeroing import T0Setter, T0Value, _T0, _T0_NEAREST_RANK
-from ..cast import TrajectoryCastRecipe, maybe_downgrade_enum_strict
+from ..cast import TrajectoryCastRecipe
+from ..cast.base import maybe_downgrade_enum_strict
 from .settings import TrajectorySettings
 from .trajectory import Trajectory
 from .view_mixin import TrajectoryViewMixin

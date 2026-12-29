@@ -18,6 +18,19 @@ from .trajectory.pool import TrajectoryPool
 from .sequence.shortcuts import build_events, build_intervals, build_states
 from .trajectory.shortcuts import build_trajectories
 
+__all__ = [
+    "build_events",
+    "build_intervals",
+    "build_states",
+    "build_trajectories",
+    "get_workspace",
+    "set_workspace",
+    "SequencePool",
+    "TrajectoryPool",
+    "Workspace",
+    "StoreFactory",
+]
+
 logging.getLogger("tanat").addHandler(logging.NullHandler())
 LOGGER = logging.getLogger(__name__)
 

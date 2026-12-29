@@ -11,7 +11,7 @@ import polars as pl
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
-from tanat.metric.sequence import SequenceMetric, LinearPairwiseSequenceMetric
+from tanat.metric.sequence import SequenceMetric
 from tanat.metric.trajectory import (
     TrajectoryMetric,
     AggregationTrajectoryMetric,
