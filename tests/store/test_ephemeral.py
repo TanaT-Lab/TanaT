@@ -11,7 +11,7 @@ from pathlib import Path
 import polars as pl
 
 from tanat.sequence.type.event.pool import EventSequencePool
-from tanat.store.base.ephemeral import lookup_ephemeral_store, new_ephemeral_store
+from tanat.store.base.ephemeral import lookup_ephemeral_dir, ephemeral_store_dir
 from tanat.store.sequence.store import SequenceStore
 
 
@@ -32,12 +32,12 @@ def _build_event_store(path: str) -> None:
 
 
 class TestNewEphemeralStore:
-    """new_ephemeral_store() creates a named, registered directory."""
+    """ephemeral_store_dir() creates a named, registered directory."""
 
     def test_directory_is_under_parent_with_prefix(self, tmp_path: Path) -> None:
         """The store directory sits directly under *parent* as ``_quick_<kind>_*``."""
         parent = tmp_path / "tmp"
-        handle = new_ephemeral_store("event", parent)
+        handle = ephemeral_store_dir("event", parent)
         path = Path(handle.name)
         assert path.parent == parent
         assert path.name.startswith("_quick_event_")
@@ -46,36 +46,36 @@ class TestNewEphemeralStore:
     def test_parent_is_created(self, tmp_path: Path) -> None:
         """A missing parent directory is created."""
         parent = tmp_path / "a" / "b"
-        new_ephemeral_store("state", parent)
+        ephemeral_store_dir("state", parent)
         assert parent.is_dir()
 
     def test_names_are_unique(self, tmp_path: Path) -> None:
         """Successive calls never return the same directory."""
-        handles = [new_ephemeral_store("state", tmp_path) for _ in range(20)]
+        handles = [ephemeral_store_dir("state", tmp_path) for _ in range(20)]
         assert len({h.name for h in handles}) == 20
 
 
 class TestLookup:
-    """lookup_ephemeral_store() finds the live handle by resolved path."""
+    """lookup_ephemeral_dir() finds the live handle by resolved path."""
 
     def test_returns_registered_handle(self, tmp_path: Path) -> None:
         """The handle is found through its path, also when given as a relative path."""
-        handle = new_ephemeral_store("event", tmp_path)
-        assert lookup_ephemeral_store(Path(handle.name)) is handle
-        assert lookup_ephemeral_store(Path(handle.name) / "..") is None
+        handle = ephemeral_store_dir("event", tmp_path)
+        assert lookup_ephemeral_dir(Path(handle.name)) is handle
+        assert lookup_ephemeral_dir(Path(handle.name) / "..") is None
 
     def test_unknown_path_gives_none(self, tmp_path: Path) -> None:
         """A path that was not created as ephemeral is not registered."""
-        assert lookup_ephemeral_store(tmp_path / "persistent") is None
+        assert lookup_ephemeral_dir(tmp_path / "persistent") is None
 
     def test_entry_vanishes_with_handle(self, tmp_path: Path) -> None:
         """Once the handle is collected, the path is no longer registered."""
-        handle = new_ephemeral_store("event", tmp_path)
+        handle = ephemeral_store_dir("event", tmp_path)
         name = handle.name
         handle.cleanup()
         del handle
         gc.collect()
-        assert lookup_ephemeral_store(Path(name)) is None
+        assert lookup_ephemeral_dir(Path(name)) is None
 
 
 class TestStoreLifetime:
@@ -83,7 +83,7 @@ class TestStoreLifetime:
 
     def test_store_object_keeps_directory_alive(self, tmp_path: Path) -> None:
         """A store opened by path holds the handle until it is collected."""
-        handle = new_ephemeral_store("event", tmp_path)
+        handle = ephemeral_store_dir("event", tmp_path)
         store_path = Path(handle.name)
         _build_event_store(handle.name)
 

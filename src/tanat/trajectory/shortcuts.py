@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 import polars as pl
 
-from ..core.context import get_workspace
-from ..store.base.ephemeral import new_ephemeral_store
+from ..core.path import store_location
 from ..store.base.utils import infer_features, validate_required_columns
 from .pool import TrajectoryPool
 
@@ -64,12 +63,6 @@ def build_trajectories(
             "``id_column`` must be provided when ``static_data`` is not None."
         )
 
-    tmp = (
-        None
-        if store_name
-        else new_ephemeral_store("trajectory", get_workspace().tmp_dir)
-    )
-
     builder = TrajectoryPool.builder()
     for alias, pool in pools.items():
         builder = builder.add(alias, pool)
@@ -82,7 +75,10 @@ def build_trajectories(
             features=infer_features(static_data, exclude={id_column}),
         )
 
-    store_path = builder.build(tmp.name if tmp else store_name, exist_ok=True)
     if id_column is None:
         id_column = "id"  # Fallback default
-    return TrajectoryPool(store=store_path, id_column=id_column)
+    with store_location(store_name, "trajectory") as location:
+        return TrajectoryPool(
+            store=builder.build(location, exist_ok=True),
+            id_column=id_column,
+        )

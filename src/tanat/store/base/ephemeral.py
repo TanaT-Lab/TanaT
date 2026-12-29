@@ -19,7 +19,7 @@ from pathlib import Path
 _HANDLES: weakref.WeakValueDictionary = weakref.WeakValueDictionary()
 
 
-def new_ephemeral_store(kind: str, parent: Path) -> tempfile.TemporaryDirectory:
+def ephemeral_store_dir(kind: str, parent: Path) -> tempfile.TemporaryDirectory:
     """Creates an ephemeral store directory under *parent* and registers it.
 
     The caller keeps the returned handle alive until the store is built and
@@ -34,7 +34,7 @@ def new_ephemeral_store(kind: str, parent: Path) -> tempfile.TemporaryDirectory:
 
     Examples::
 
-        tmp = new_ephemeral_store("event", ws.tmp_dir)
+        tmp = ephemeral_store_dir("event", ws.tmp_dir)
         store_path = builder.build(tmp.name, exist_ok=True)
     """
     parent.mkdir(parents=True, exist_ok=True)
@@ -47,7 +47,7 @@ def new_ephemeral_store(kind: str, parent: Path) -> tempfile.TemporaryDirectory:
     return handle
 
 
-def lookup_ephemeral_store(root_path: Path) -> tempfile.TemporaryDirectory | None:
+def lookup_ephemeral_dir(root_path: Path) -> tempfile.TemporaryDirectory | None:
     """Returns the live handle registered for *root_path*, or ``None``.
 
     Args:

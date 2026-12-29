@@ -5,12 +5,14 @@ Tests: Workspace ephemeral storage (``<root>/tmp``) and store listing.
 
 from __future__ import annotations
 
+import gc
 from pathlib import Path
 
 import pytest
 
 from tanat import get_workspace, set_workspace
 from tanat.core import context
+from tanat.core.path import store_location
 from tanat.core.workspace import Workspace
 
 
@@ -77,3 +79,22 @@ class TestClearTmp:
         _make_store(ws, "my_store")
         ws.clear_tmp()
         assert ws.list_stores() == ["my_store"]
+
+
+class TestStoreLocation:
+    """store_location() yields the given name, or an ephemeral dir for the block."""
+
+    def test_named_yields_name_and_creates_nothing(self, ws: Workspace) -> None:
+        """A store name is yielded as is; no directory is created."""
+        with store_location("my_store", "event") as location:
+            assert location == "my_store"
+        assert not ws.tmp_dir.exists()
+
+    def test_unnamed_is_alive_inside_and_removed_after(self, ws: Workspace) -> None:
+        """Without a name, a dir under ``<root>/tmp`` exists in the block, then goes."""
+        with store_location(None, "event") as location:
+            path = Path(location)
+            assert path.parent == ws.tmp_dir
+            assert path.is_dir()
+        gc.collect()
+        assert not path.exists()

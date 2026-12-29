@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 import polars as pl
 
-from ..base.ephemeral import lookup_ephemeral_store
+from ..base.ephemeral import lookup_ephemeral_dir
 from ..base.store import BaseStore
 from ...cast import apply_cast_exprs
 from ..sequence.store import SequenceStore
@@ -67,7 +67,7 @@ class TrajectoryStore(BaseStore):
         # outlive the sub-pools. The sub-stores themselves stay lazy.
         self._sub_handles = []
         for rel_path in self.store_links.values():
-            handle = lookup_ephemeral_store((self._root_path / rel_path).resolve())
+            handle = lookup_ephemeral_dir((self._root_path / rel_path).resolve())
             if handle is not None:
                 self._sub_handles.append(handle)
 
