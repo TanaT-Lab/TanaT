@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 from tanat.trajectory.pool import TrajectoryPool
 
@@ -28,9 +30,16 @@ class TestTrajectoryPoolFromFixtures:
         """The three expected aliases are present."""
         assert set(traj_pool.sequence_pools.keys()) == {"intervals", "events", "states"}
 
-    def test_static_data_is_none(self, traj_pool) -> None:
-        """No trajectory-level static was registered in the fixture."""
-        assert traj_pool.static_data(fmt="polars") is None
+    def test_static_data_matches_registered_features(
+        self, traj_pool: TrajectoryPool, static_data_pl: pl.DataFrame
+    ) -> None:
+        """Both session pools register three features from the static CSV."""
+        actual = traj_pool.static_data(fmt="polars")
+        assert isinstance(actual, pl.DataFrame)
+        ids = pl.DataFrame({"id": traj_pool.unique_ids})
+        features = static_data_pl.select("id", "age", "group", "is_active")
+        expected = ids.join(features, on="id", how="left")
+        assert_frame_equal(actual.sort("id"), expected.sort("id"))
 
 
 # ---------------------------------------------------------------------------
